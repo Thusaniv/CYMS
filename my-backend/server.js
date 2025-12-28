@@ -1,0 +1,33 @@
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const authRoutes = require('./routes/auth');
+const containerRoutes = require("./routes/containers");
+const customerRoutes = require("./routes/customer");
+const yardSettingsRoutes = require("./routes/yardSettingsRoutes");
+const invoiceRoutes = require("./routes/invoices");
+const pluggingRoutes = require("./routes/pluggings");
+const dashboardRoutes = require("./routes/dashboard");
+
+dotenv.config();
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use("/api/containers", containerRoutes);
+app.use("/api/customers", customerRoutes);
+app.use("/api/yard-settings", yardSettingsRoutes);
+app.use("/api/invoices", invoiceRoutes);
+app.use("/api/pluggings", pluggingRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});

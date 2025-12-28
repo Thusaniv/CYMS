@@ -1,0 +1,156 @@
+@config "../tailwind.config.js";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Base colors */
+  --background: 210 20% 98%;
+  --foreground: 220 25% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 220 25% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 220 25% 10%;
+  --primary: 215 80% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 20% 96%;
+  --secondary-foreground: 220 25% 25%;
+  --muted: 210 15% 94%;
+  --muted-foreground: 220 10% 45%;
+  --accent: 175 70% 40%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 75% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --warning: 38 95% 50%;
+  --warning-foreground: 38 95% 15%;
+  --success: 160 70% 40%;
+  --success-foreground: 0 0% 100%;
+  --border: 214 20% 90%;
+  --input: 214 20% 90%;
+  --ring: 215 80% 45%;
+  --radius: 0.75rem;
+
+  /* Status */
+  --status-in: 160 70% 40%;
+  --status-out: 215 80% 45%;
+  --status-overstayed: 0 75% 55%;
+  --status-pending: 38 95% 50%;
+
+  /* Charts */
+  --chart-1: 215 80% 45%;
+  --chart-2: 175 70% 40%;
+  --chart-3: 38 95% 50%;
+  --chart-4: 280 60% 55%;
+  --chart-5: 0 75% 55%;
+
+  /* Sidebar */
+  --sidebar-background: 220 25% 12%;
+  --sidebar-foreground: 210 20% 90%;
+  --sidebar-primary: 215 80% 55%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 25% 18%;
+  --sidebar-accent-foreground: 210 20% 95%;
+  --sidebar-border: 220 20% 20%;
+  --sidebar-ring: 215 80% 55%;
+}
+
+/* Dark mode overrides */
+.dark {
+  --background: 220 25% 8%;
+  --foreground: 210 20% 95%;
+  --card: 220 25% 12%;
+  --card-foreground: 210 20% 95%;
+  --popover: 220 25% 12%;
+  --popover-foreground: 210 20% 95%;
+  --primary: 215 80% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 20% 18%;
+  --secondary-foreground: 210 20% 90%;
+  --muted: 220 20% 20%;
+  --muted-foreground: 210 15% 55%;
+  --accent: 175 70% 45%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 70% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --warning: 38 90% 55%;
+  --warning-foreground: 38 95% 10%;
+  --success: 160 65% 45%;
+  --success-foreground: 0 0% 100%;
+  --border: 220 20% 22%;
+  --input: 220 20% 22%;
+  --ring: 215 80% 55%;
+  --status-in: 160 65% 45%;
+  --status-out: 215 80% 55%;
+  --status-overstayed: 0 70% 50%;
+  --status-pending: 38 90% 55%;
+  --sidebar-background: 220 25% 6%;
+  --sidebar-foreground: 210 20% 85%;
+  --sidebar-primary: 215 80% 55%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 25% 12%;
+  --sidebar-accent-foreground: 210 20% 95%;
+  --sidebar-border: 220 20% 15%;
+  --sidebar-ring: 215 80% 55%;
+}
+
+/* ==============================
+   Base Styles
+   ============================== */
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==============================
+   Custom Utilities
+   ============================== */
+
+/* Glass Card */
+.glass-card {
+  background-color: hsl(var(--card) / 0.8);
+  backdrop-filter: blur(8px);
+  border: 1px solid hsl(var(--border) / 0.5);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  border-radius: var(--radius);
+}
+
+/* Status Badge */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Stat Card */
+.stat-card {
+  background-color: hsl(var(--card));
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--border) / 0.5);
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  transition: all 0.2s;
+}
+.stat-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  border-color: hsl(var(--border));
+}
+
+/* Table Row Hover */
+.table-row-hover:hover {
+  background-color: hsl(var(--muted) / 0.5);
+  transition: background-color 0.2s;
+}
+
+/* Input Focus */
+.input-focus:focus {
+  outline: none;
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+  transition: all 0.2s;
+}
