@@ -3,7 +3,6 @@ const Container = require("../models/Container");
 
 exports.createInvoice = async (req, res) => {
     try {
-        // Check if invoice already exists for this container
         const existingInvoice = await Invoice.findByContainerId(req.body.containerId);
         if (existingInvoice) {
             return res.status(400).json({
@@ -12,9 +11,6 @@ exports.createInvoice = async (req, res) => {
         }
 
         const id = await Invoice.create(req.body);
-
-        // Optionally update container invoice status (if you still want this)
-        // await Container.updateInvoiceStatus(req.body.containerId, 'generated');
 
         res.status(201).json({
             message: "Invoice created successfully",
@@ -34,7 +30,7 @@ exports.createInvoice = async (req, res) => {
 exports.getInvoices = async (req, res) => {
     try {
         const invoices = await Invoice.getAll();
-        res.json(invoices);
+        res.json(invoices); // rate_per_day is now directly from DB
     } catch (error) {
         console.error("GET INVOICES ERROR:", error);
         res.status(500).json({ message: "Server error" });
@@ -61,7 +57,6 @@ exports.updateInvoice = async (req, res) => {
             return res.status(404).json({ message: "Invoice not found" });
         }
 
-        // Prevent update if already paid
         if (invoice.status === "paid") {
             return res.status(400).json({
                 message: "Cannot update a paid invoice"
@@ -93,18 +88,15 @@ exports.getInvoiceByContainerId = async (req, res) => {
     }
 };
 
-// NEW: Mark invoice as paid
 exports.markAsPaid = async (req, res) => {
     try {
         const invoice = await Invoice.getById(req.params.id);
         if (!invoice) {
             return res.status(404).json({ message: "Invoice not found" });
         }
-
         if (invoice.status === "paid") {
             return res.status(400).json({ message: "Invoice is already paid" });
         }
-
         if (invoice.status !== "pending") {
             return res.status(400).json({ message: "Only pending invoices can be marked as paid" });
         }

@@ -8,5 +8,6 @@ router.put("/:id/stop", authMiddleware, pluggingController.stopPlugging);
 router.get("/", authMiddleware, pluggingController.getAllPluggings);
 router.get("/active", authMiddleware, pluggingController.getActivePluggings);
 router.get("/container/:containerId", authMiddleware, pluggingController.getContainerHistory);
+router.get("/charges/:containerId", authMiddleware, pluggingController.getPluggingCharges);
 
 module.exports = router;
