@@ -106,3 +106,24 @@ exports.updateContainerOut = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+exports.deleteContainer = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const success = await Container.delete(id);
+
+    if (!success) {
+      return res.status(404).json({ message: "Container not found" });
+    }
+
+    res.json({ message: "Container deleted successfully" });
+  } catch (error) {
+    console.error("DELETE CONTAINER ERROR:", error);
+    
+    if (error.message === "Cannot delete container with existing invoice") {
+      return res.status(400).json({ message: error.message });
+    }
+
+    res.status(500).json({ message: "Server error" });
+  }
+};

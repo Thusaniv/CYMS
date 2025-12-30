@@ -112,3 +112,28 @@ exports.markAsPaid = async (req, res) => {
         res.status(500).json({ message: "Server error" });
     }
 };
+
+exports.deleteInvoice = async (req, res) => {
+    try {
+        const invoice = await Invoice.getById(req.params.id);
+        if (!invoice) {
+            return res.status(404).json({ message: "Invoice not found" });
+        }
+
+        if (invoice.status === "paid") {
+            return res.status(400).json({
+                message: "Cannot delete a paid invoice"
+            });
+        }
+
+        const deleted = await Invoice.delete(req.params.id);
+        if (!deleted) {
+            return res.status(500).json({ message: "Failed to delete invoice" });
+        }
+
+        res.json({ message: "Invoice deleted successfully" });
+    } catch (error) {
+        console.error("DELETE INVOICE ERROR:", error);
+        res.status(500).json({ message: "Server error" });
+    }
+};

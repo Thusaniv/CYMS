@@ -9,5 +9,6 @@ router.get("/by-container-no/:containerNo", authMiddleware, containerController.
 router.get("/:id", authMiddleware, containerController.getContainerById);
 router.put("/:id", authMiddleware, containerController.updateContainerDetails);
 router.put("/:id/out", authMiddleware, containerController.updateContainerOut);
+router.delete("/:id", authMiddleware, containerController.deleteContainer);
 
 module.exports = router;

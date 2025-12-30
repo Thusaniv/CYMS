@@ -10,5 +10,6 @@ router.get("/", authMiddleware, invoiceController.getInvoices);
 router.get("/:id", authMiddleware, invoiceController.getInvoiceById);
 router.put("/:id", authMiddleware, invoiceController.updateInvoice);
 router.patch("/:id/pay", authMiddleware, invoiceController.markAsPaid);
+router.delete("/:id", authMiddleware, invoiceController.deleteInvoice);
 
 module.exports = router;

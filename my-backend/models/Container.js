@@ -63,7 +63,6 @@ class Container {
       outDate,
       outTime,
       outVehicleNo,
-      plOut,
       invoiceStatus,
       is_out
     } = data;
@@ -73,7 +72,6 @@ class Container {
        SET out_date = ?, 
            out_time = ?, 
            out_vehicle_no = ?, 
-           pl_out = ?, 
            invoice_status = ?, 
            is_out = ?,
            status = 'empty'
@@ -82,7 +80,6 @@ class Container {
         outDate,
         outTime,
         outVehicleNo,
-        plOut,
         invoiceStatus,
         is_out ? 1 : 0,
         id
@@ -150,6 +147,24 @@ class Container {
     const [result] = await db.query(
       "UPDATE containers SET invoice_status = ? WHERE id = ?",
       [status, id]
+    );
+    return result.affectedRows > 0;
+  }
+
+  static async delete(id) {
+    // Check if container has an invoice
+    const [invoiceCheck] = await db.query(
+      "SELECT id FROM invoices WHERE container_id = ?",
+      [id]
+    );
+    
+    if (invoiceCheck.length > 0) {
+      throw new Error("Cannot delete container with existing invoice");
+    }
+
+    const [result] = await db.query(
+      "DELETE FROM containers WHERE id = ?",
+      [id]
     );
     return result.affectedRows > 0;
   }

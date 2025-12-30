@@ -19,9 +19,10 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { List, Search, Filter, Eye, Edit, FileText, Download } from "lucide-react";
+import { List, Search, Filter, Eye, Edit, FileText, Download, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "../lib/utils";
+import { useToast } from "../hooks/use-toast";
 import api from "../api/axios";
 import ViewContainerModal from "../components/modals/ViewContainerModal";
 import EditContainerModal from "../components/modals/EditContainerModal";
@@ -29,6 +30,7 @@ import * as XLSX from 'xlsx';
 
 
 const ContainerList = () => {
+  const { toast } = useToast();
   const [containers, setContainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -59,6 +61,29 @@ const ContainerList = () => {
   useEffect(() => {
     fetchContainers();
   }, []);
+
+  const handleDelete = async (id) => {
+    if (!confirm("Are you sure you want to delete this container?")) return;
+    try {
+      const token = localStorage.getItem("token");
+      await api.delete(`/containers/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      toast({ title: "Container Deleted" });
+      fetchContainers();
+    } catch (error) {
+      console.error("Failed to delete container:", error);
+      if (error.response?.status === 400) {
+        toast({ 
+          title: "Cannot Delete", 
+          description: "Container has an associated invoice and cannot be deleted.",
+          variant: "destructive"
+        });
+      } else {
+        toast({ title: "Error", description: "Failed to delete container.", variant: "destructive" });
+      }
+    }
+  };
 
   const calculateDaysStayed = (receiveDate, outDate) => {
     if (!receiveDate) return 0;
@@ -314,7 +339,14 @@ const ContainerList = () => {
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
-
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="w-8 h-8 text-destructive"
+                          onClick={() => handleDelete(container.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </TableCell>
                   </motion.tr>

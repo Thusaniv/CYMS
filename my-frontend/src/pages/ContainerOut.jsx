@@ -25,7 +25,6 @@ const ContainerOut = () => {
     outDate: new Date().toISOString().split("T")[0],
     outTime: new Date().toTimeString().slice(0, 5),
     outVehicleNo: "",
-    plOut: "",
     invoiceStatus: "pending",
   });
 
@@ -86,7 +85,6 @@ const ContainerOut = () => {
       setFormData(prev => ({
         ...prev,
         outVehicleNo: "",
-        plOut: "",
         invoiceStatus: "pending"
       }));
 
@@ -225,18 +223,7 @@ const ContainerOut = () => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="plOut">PL Out</Label>
-                <Input
-                  id="plOut"
-                  placeholder="Enter PL number"
-                  value={formData.plOut}
-                  onChange={(e) => setFormData({ ...formData, plOut: e.target.value })}
-                  className="input-focus"
-                />
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-2 ">
                 <Label htmlFor="invoiceStatus">Invoice Status</Label>
                 <Select
                   value={formData.invoiceStatus}

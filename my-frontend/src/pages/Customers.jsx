@@ -80,7 +80,16 @@ const Customers = () => {
       toast({ title: "Customer Deleted" });
       fetchCustomers();
     } catch (error) {
-      toast({ title: "Error", description: "Failed to delete customer." });
+      const errorMessage = error.response?.data?.message || "Failed to delete customer.";
+      if (errorMessage.includes("associated containers or invoices")) {
+        toast({ 
+          title: "Cannot Delete Customer", 
+          description: "Customer has associated containers or invoices.", 
+          variant: "destructive" 
+        });
+      } else {
+        toast({ title: "Error", description: errorMessage });
+      }
     }
   };
 

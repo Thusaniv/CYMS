@@ -85,6 +85,16 @@ class Plugging {
     );
     return result.affectedRows;
   }
+
+  static async unlinkFromInvoice(containerId, invoiceId) {
+    const [result] = await db.query(
+      `UPDATE pluggings
+       SET invoice_id = NULL
+       WHERE container_id = ? AND invoice_id = ?`,
+      [containerId, invoiceId]
+    );
+    return result.affectedRows;
+  }
 }
 
 module.exports = Plugging;

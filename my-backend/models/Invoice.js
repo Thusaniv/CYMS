@@ -152,6 +152,20 @@ class Invoice {
         );
         return result.affectedRows > 0;
     }
+
+    static async delete(id) {
+        // First, unlink pluggings
+        const invoice = await this.getById(id);
+        if (!invoice) return false;
+
+        await Plugging.unlinkFromInvoice(invoice.container_id, id);
+
+        const [result] = await db.query(
+            "DELETE FROM invoices WHERE id = ?",
+            [id]
+        );
+        return result.affectedRows > 0;
+    }
 }
 
 module.exports = Invoice;

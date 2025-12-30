@@ -51,6 +51,7 @@ const Invoices = () => {
   const [generateInvoiceOpen, setGenerateInvoiceOpen] = useState(false);
   const [selectedContainerForInvoice, setSelectedContainerForInvoice] = useState(null);
   const [currency, setCurrency] = useState("INR");
+  const [yardSettings, setYardSettings] = useState({});
 
   const fetchInvoices = async () => {
     try {
@@ -98,6 +99,7 @@ const Invoices = () => {
       if (res.data?.currency) {
         setCurrency(res.data.currency);
       }
+      setYardSettings(res.data);
     } catch (err) {
       console.error("Failed to fetch currency:", err);
     }
@@ -107,177 +109,168 @@ const Invoices = () => {
     setSelectedInvoice(invoice);
   };
 
- const handlePrintInvoice = (invoice) => {
+const handlePrintInvoice = (invoice) => {
   const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    toast({
-      variant: "destructive",
-      title: "Error",
-      description: "Failed to open print window. Please allow popups.",
-    });
-    return;
-  }
+  if (!printWindow) return;
 
-  const invoiceHtml = `
+  const amountInWords = (num) => {
+    // Simple amount to words (you can enhance later)
+    return `LKR ${formatCurrency(num, currency)} Only`;
+  };
+
+  const html = `
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Invoice ${invoice.invoiceNo || invoice.id}</title>
+  <title>Invoice ${invoice.invoiceNo}</title>
   <style>
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      padding: 40px;
-      background: white;
-      color: #1f2937;
-      line-height: 1.6;
-    }
-    .invoice-container {
-      max-width: 800px;
-      margin: 0 auto;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      padding: 30px;
+      color: #000;
+      font-size: 14px;
     }
     .header {
-      background: #111827;
-      color: white;
-      padding: 30px;
       text-align: center;
-    }
-    .header h1 {
-      margin: 0;
-      font-size: 28px;
       font-weight: bold;
     }
-    .header p {
-      margin: 8px 0 0;
-      opacity: 0.9;
+    .company {
+      font-size: 20px;
     }
-    .content {
-      padding: 40px;
+    .address {
+      margin-top: 4px;
+      font-size: 13px;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      margin-bottom: 30px;
-    }
-    .section {
-      margin-bottom: 30px;
-    }
-    .section h3 {
-      border-bottom: 2px solid #e5e7eb;
-      padding-bottom: 8px;
-      margin-bottom: 16px;
-      font-size: 18px;
+    .title {
+      margin-top: 15px;
+      font-size: 16px;
+      text-decoration: underline;
     }
     .row {
       display: flex;
       justify-content: space-between;
-      padding: 8px 0;
-      border-bottom: 1px dashed #e5e7eb;
-    }
-    .row:last-child {
-      border-bottom: 2px solid #111827;
-      font-weight: bold;
-      font-size: 18px;
-    }
-    .total {
-      font-size: 24px;
-      font-weight: bold;
-      color: #111827;
-      text-align: right;
       margin-top: 20px;
     }
-    .status {
-      display: inline-block;
-      padding: 8px 16px;
-      border-radius: 999px;
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      border: 1px solid #000;
+      padding: 6px;
+      text-align: center;
+    }
+    th {
+      background: #f3f3f3;
+    }
+    .right {
+      text-align: right;
+    }
+    .summary {
+      margin-top: 10px;
+      width: 100%;
+    }
+    .summary td {
+      border: none;
+      padding: 6px;
+    }
+    .grand {
       font-weight: bold;
-      text-transform: uppercase;
-      font-size: 14px;
-    }
-    .status.paid {
-      background: #d4edda;
-      color: #155724;
-    }
-    .status.pending {
-      background: #fff3cd;
-      color: #856404;
+      font-size: 16px;
     }
     .footer {
-      text-align: center;
-      margin-top: 60px;
-      color: #6b7280;
-      font-size: 14px;
-    }
-    @media print {
-      body { padding: 20px; }
-      @page { margin: 1cm; }
+      margin-top: 40px;
+      display: flex;
+      justify-content: space-between;
     }
   </style>
 </head>
+
 <body>
-  <div class="invoice-container">
-    <div class="header">
-      <h1>INVOICE</h1>
-      <p>Invoice #${invoice.invoiceNo || invoice.id}</p>
-      <p>Date: ${new Date().toLocaleDateString()}</p>
+
+  <div class="header">
+    <div class="company">${yardSettings.yard_name || "AMRO LOGISTIC"}</div>
+    <div class="address">${yardSettings.address || "NO.187/2, 5th Cross Street, Colombo-11"}</div>
+    <div class="title">Cash / Credit Memo</div>
+  </div>
+
+  <div class="row">
+    <div>
+      <strong>Party Details :</strong><br/>
+      ${invoice.customer}
     </div>
-    <div class="content">
-      <div class="grid">
-        <div>
-          <strong>Container No:</strong> ${invoice.containerNo}<br/>
-          <strong>Customer:</strong> ${invoice.customer}<br/>
-          <strong>Days Stayed:</strong> ${invoice.daysStayed || calculateDaysStayed(/* you may pass dates if available */)} days
-        </div>
-        <div style="text-align: right;">
-          <span class="status ${invoice.status}">${invoice.status}</span>
-        </div>
-      </div>
+    <div>
+      <strong>Invoice No :</strong> ${invoice.invoiceNo}<br/>
+      <strong>Dated :</strong> ${new Date().toLocaleDateString()}
+    </div>
+  </div>
 
-      <div class="section">
-        <h3>Charges</h3>
-        <div class="row">
-          <span>Ground Rent</span>
-          <span>${formatCurrency(invoice.groundRent || 0, currency)}</span>
-        </div>
-        <div class="row">
-          <span>Plugging Charges</span>
-          <span>${formatCurrency(invoice.pluggingCharges || 0, currency)}</span>
-        </div>
-        <div class="row">
-          <span>Total Amount</span>
-          <span>${formatCurrency(invoice.total, currency)}</span>
-        </div>
-      </div>
+  <table>
+    <thead>
+      <tr>
+        <th>S.N</th>
+        <th>Description of Goods</th>
+        <th>Qty</th>
+        <th>Unit</th>
+        <th>Price</th>
+        <th>Amount (Rs.)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>${invoice.containerNo}</td>
+        <td>1.00</td>
+        <td>Days</td>
+        <td>${formatCurrency(invoice.groundRent / invoice.daysStayed, currency)}</td>
+        <td>${formatCurrency(invoice.groundRent, currency)}</td>
+      </tr>
+    </tbody>
+  </table>
 
-      <div class="total">
-        Total: ${formatCurrency(invoice.total, currency)}
-      </div>
+  <table class="summary">
+    <tr>
+      <td class="right">Add : Plugging Charges</td>
+      <td class="right">${formatCurrency(invoice.pluggingCharges, currency)}</td>
+    </tr>
+    <tr class="grand">
+      <td class="right">Grand Total</td>
+      <td class="right">${formatCurrency(invoice.total, currency)}</td>
+    </tr>
+  </table>
 
-      <div class="footer">
-        <p>Thank you for your business!</p>
-        <p>This is a computer-generated invoice.</p>
-      </div>
+  <p><strong>${amountInWords(invoice.total)}</strong></p>
+
+  <div class="footer">
+    <div>
+      <strong>Terms & Conditions</strong><br/>
+      1. Goods once sold will not be taken back.<br/>
+      2. Interest @ 18% p.a. if payment delayed.
+    </div>
+
+    <div style="text-align:right;">
+      <br/><br/>
+      ___________________________<br/>
+      Authorised Signatory
     </div>
   </div>
 
   <script>
-    window.onload = function() {
+    window.onload = function () {
       window.print();
       window.close();
-    };
+    }
   </script>
+
 </body>
 </html>
-  `;
+`;
 
-  printWindow.document.write(invoiceHtml);
+  printWindow.document.write(html);
   printWindow.document.close();
 };
+
 
   const handleDeleteInvoice = async (id) => {
     if (!window.confirm("Are you sure you want to delete this invoice?")) return;
