@@ -15,6 +15,7 @@ import Customers from "./pages/Customers";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
+import Reports from "./pages/Report";
 
 const queryClient = new QueryClient();
 
@@ -97,6 +98,14 @@ function App() {
               element={
                 <PrivateRoute>
                   <Customers />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/reports"
+              element={
+                <PrivateRoute>
+                  <Reports />
                 </PrivateRoute>
               }
             />

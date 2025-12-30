@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   Container,
   LogOut,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { useAuth } from "../../hooks/useAuth";
@@ -25,6 +26,7 @@ const navItems = [
   { title: "Invoices", url: "/invoices", icon: FileText },
   { title: "Plugging", url: "/plugging", icon: Plug },
   { title: "Customers", url: "/customers", icon: Users },
+  { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

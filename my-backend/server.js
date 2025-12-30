@@ -8,6 +8,7 @@ const yardSettingsRoutes = require("./routes/yardSettingsRoutes");
 const invoiceRoutes = require("./routes/invoices");
 const pluggingRoutes = require("./routes/pluggings");
 const dashboardRoutes = require("./routes/dashboard");
+const reportsRoutes = require("./routes/reports");
 
 dotenv.config();
 
@@ -25,6 +26,7 @@ app.use("/api/yard-settings", yardSettingsRoutes);
 app.use("/api/invoices", invoiceRoutes);
 app.use("/api/pluggings", pluggingRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/reports", reportsRoutes);
 
 const PORT = process.env.PORT || 5000;
 
