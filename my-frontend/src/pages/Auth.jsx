@@ -30,7 +30,6 @@ const Auth = () => {
   const { toast } = useToast();
 
 
-  // SIMPLE VALIDATION
   const loginSchema = z.object({
     username: z.string().min(3, "Username is required"),
     password: z.string().min(4, "Password must be at least 4 characters"),
@@ -53,7 +52,6 @@ const Auth = () => {
       return;
     }
 
-    // Use custom useAuth signIn
     const success = await signIn({ username, password });
     if (!success) {
       setErrors({ username: "Invalid login", password: "Check email & password" });
@@ -74,7 +72,6 @@ const Auth = () => {
 
   return (
     <div className="flex min-h-screen">
-      {/* LEFT PANEL */}
       <div className="relative hidden overflow-hidden lg:flex lg:w-1/2 bg-sidebar">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute rounded-full top-20 left-20 w-72 h-72 bg-sidebar-primary blur-3xl animate-pulse" />
@@ -93,7 +90,6 @@ const Auth = () => {
         </div>
 
         <div className="relative z-10 flex flex-col justify-between w-full p-12">
-          {/* LOGO */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -109,7 +105,6 @@ const Auth = () => {
             </div>
           </motion.div>
 
-          {/* CONTENT */}
           <div className="space-y-8">
             <h2 className="text-4xl font-bold leading-tight text-sidebar-foreground">
               Streamline Your <br />
@@ -143,7 +138,6 @@ const Auth = () => {
         </div>
       </div>
 
-      {/* RIGHT PANEL */}
       <div className="flex items-center justify-center flex-1 p-6 bg-background">
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}

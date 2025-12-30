@@ -115,7 +115,6 @@ class Container {
   }
 
   static async updateDetails(id, data) {
-    // Support both camelCase (from Edit Modal) and snake_case (from Raw Data/Invoice Modal)
     const containerNo = data.containerNo !== undefined ? data.containerNo : data.container_no;
     const size = data.size;
     const status = data.status;
@@ -125,7 +124,6 @@ class Container {
     const receiveDate = data.receiveDate !== undefined ? data.receiveDate : data.receive_date;
     const invoiceStatus = data.invoiceStatus !== undefined ? data.invoiceStatus : data.invoice_status;
 
-    // Dynamic update to avoid overwriting fields with NULL if they are invalid/undefined
     let fields = [];
     let values = [];
 
@@ -138,8 +136,7 @@ class Container {
     if (receiveDate !== undefined) { fields.push("receive_date = ?"); values.push(receiveDate); }
     if (invoiceStatus !== undefined) { fields.push("invoice_status = ?"); values.push(invoiceStatus); }
 
-    if (fields.length === 0) return true; // Nothing to update
-
+    if (fields.length === 0) return true; 
     values.push(id);
 
     const [result] = await db.query(

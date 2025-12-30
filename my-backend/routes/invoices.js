@@ -9,8 +9,6 @@ router.get("/container/:containerId", authMiddleware, invoiceController.getInvoi
 router.get("/", authMiddleware, invoiceController.getInvoices);
 router.get("/:id", authMiddleware, invoiceController.getInvoiceById);
 router.put("/:id", authMiddleware, invoiceController.updateInvoice);
-
-// NEW ROUTE
 router.patch("/:id/pay", authMiddleware, invoiceController.markAsPaid);
 
 module.exports = router;

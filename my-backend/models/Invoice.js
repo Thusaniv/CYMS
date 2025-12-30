@@ -1,7 +1,6 @@
 const db = require("../config/db");
 const Plugging = require("./Plugging");
 
-// Utility to format date to YYYY-MM-DD
 const formatDate = (date) => {
     if (!date) return null;
     return new Date(date).toISOString().split("T")[0];
@@ -16,7 +15,7 @@ class Invoice {
             inDate,
             outDate,
             daysStayed,
-            ratePerDay, // NEW
+            ratePerDay, 
             groundRent,
             pluggingCharges,
             totalAmount,
@@ -45,7 +44,6 @@ class Invoice {
 
         const invoiceId = result.insertId;
 
-        // Automatically link pending pluggings to this invoice
         if (invoiceId) {
             await Plugging.linkToInvoice(containerId, invoiceId);
         }
@@ -66,7 +64,6 @@ class Invoice {
              ORDER BY i.created_at DESC`
         );
 
-        // Format dates before returning
         return rows.map(row => ({
             ...row,
             in_date: formatDate(row.in_date),

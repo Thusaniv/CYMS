@@ -26,7 +26,6 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
 
     const isUpdateMode = !!existingInvoice;
 
-    // Initialize form on open
     useEffect(() => {
         const fetchPlugging = async () => {
             if (open && container && !isUpdateMode) {
@@ -67,7 +66,6 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
         }
     }, [open, container, existingInvoice, isUpdateMode]);
 
-    // Recalculate ground rent when rate or days change
     useEffect(() => {
         if (!isUpdateMode || !existingInvoice) {
             const groundRent = (container?.daysStayed || 1) * form.ratePerDay;
@@ -79,7 +77,6 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
         }
     }, [form.ratePerDay, container?.daysStayed, isUpdateMode, existingInvoice]);
 
-    // Update total when plugging changes
     const updatePlugging = (val) => {
         setForm(prev => ({
             ...prev,
@@ -98,7 +95,7 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                 inDate: container.inDate,
                 outDate: container.outDate || new Date().toISOString().split('T')[0],
                 daysStayed: container.daysStayed,
-                ratePerDay: form.ratePerDay,                    // NEW: saved to DB
+                ratePerDay: form.ratePerDay,                 
                 groundRent: form.groundRent,
                 pluggingCharges: form.pluggingCharges,
                 totalAmount: form.total,
@@ -136,7 +133,7 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
 
     if (!container) return null;
 
-    const currency = "LKR"; // You can make this dynamic later
+    const currency = "LKR"; 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -173,7 +170,6 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                             <span className="font-mono text-lg">{container.daysStayed || 1}</span>
                         </div>
 
-                        {/* NEW: Editable Rate per Day */}
                         <div className="flex items-center justify-between">
                             <Label>Rate per Day</Label>
                             <div className="flex items-center gap-2">

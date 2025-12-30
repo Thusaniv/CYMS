@@ -1,7 +1,6 @@
 const Plugging = require("../models/Plugging");
 const Container = require("../models/Container");
 
-// Start plugging
 exports.startPlugging = async (req, res) => {
   try {
     const { containerNo, temperature, ratePerHr } = req.body;
@@ -33,7 +32,6 @@ exports.startPlugging = async (req, res) => {
   }
 };
 
-// Stop plugging
 exports.stopPlugging = async (req, res) => {
   try {
     const { id } = req.params;
@@ -49,7 +47,6 @@ exports.stopPlugging = async (req, res) => {
   }
 };
 
-// Get all pluggings
 exports.getAllPluggings = async (req, res) => {
   try {
     const rows = await Plugging.getAll();
@@ -60,7 +57,6 @@ exports.getAllPluggings = async (req, res) => {
   }
 };
 
-// Get active pluggings
 exports.getActivePluggings = async (req, res) => {
   try {
     const rows = await Plugging.getAllActive();
@@ -71,7 +67,6 @@ exports.getActivePluggings = async (req, res) => {
   }
 };
 
-// Get container plugging history
 exports.getContainerHistory = async (req, res) => {
   try {
     const { containerId } = req.params;
@@ -82,7 +77,6 @@ exports.getContainerHistory = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
-// Get total charges for a container
 exports.getPluggingCharges = async (req, res) => {
   try {
     const { containerId } = req.params;

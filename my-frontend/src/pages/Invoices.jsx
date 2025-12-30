@@ -28,7 +28,6 @@ import GenerateInvoiceModal from "../components/modals/GenerateInvoiceModal";
 import { useToast } from "../hooks/use-toast";
 import { formatCurrency } from "../lib/currency";
 
-/* ---------------- Helpers ---------------- */
 const formatDate = (dateString) => {
   if (!dateString) return "-";
   return new Date(dateString).toISOString().split("T")[0];
@@ -41,7 +40,6 @@ const calculateDaysStayed = (receiveDate, outDate) => {
   return Math.ceil((end - start) / (1000 * 60 * 60 * 24));
 };
 
-/* ---------------- Component ---------------- */
 const Invoices = () => {
   const { toast } = useToast();
   const [invoices, setInvoices] = useState([]);
@@ -54,7 +52,6 @@ const Invoices = () => {
   const [selectedContainerForInvoice, setSelectedContainerForInvoice] = useState(null);
   const [currency, setCurrency] = useState("INR");
 
-  /* ---------------- Fetch invoices ---------------- */
   const fetchInvoices = async () => {
     try {
       setLoading(true);
@@ -106,13 +103,11 @@ const Invoices = () => {
     }
   };
 
-  /* ---------------- Actions ---------------- */
   const handleViewInvoice = (invoice) => {
     setSelectedInvoice(invoice);
   };
 
  const handlePrintInvoice = (invoice) => {
-  // Create a clean invoice HTML
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
     toast({
@@ -322,7 +317,7 @@ const Invoices = () => {
         outDate: container.out_date,
         daysStayed: calculateDaysStayed(container.receive_date, container.out_date),
         rawRequest: container,
-        existingInvoice: invoice, // Triggers "Update" mode in modal
+        existingInvoice: invoice,
       });
       setGenerateInvoiceOpen(true);
     } catch (error) {
@@ -358,7 +353,6 @@ const Invoices = () => {
     }
   };
 
-  /* ---------------- Filters ---------------- */
   const filteredInvoices = invoices.filter((inv) => {
     const matchesSearch =
       (inv.invoiceNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -375,7 +369,6 @@ const Invoices = () => {
     .filter((i) => i.status === "paid")
     .reduce((sum, i) => sum + i.total, 0);
 
-  /* ---------------- UI ---------------- */
   return (
     <MainLayout>
       <PageHeader title="Invoices" description="Manage billing and payments" icon={FileText}>
@@ -386,9 +379,7 @@ const Invoices = () => {
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Invoice List */}
         <div className="space-y-6 lg:col-span-2">
-          {/* Summary */}
           <div className="grid grid-cols-2 gap-4">
             <div className="stat-card">
               <p className="text-sm text-muted-foreground">Pending</p>
@@ -404,10 +395,9 @@ const Invoices = () => {
             </div>
           </div>
 
-          {/* Filters */}
-          <div className="stat-card flex gap-4">
+          <div className="flex gap-4 stat-card">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute w-4 h-4 left-3 top-3 text-muted-foreground" />
               <Input
                 className="pl-9"
                 placeholder="Search invoices..."
@@ -427,8 +417,7 @@ const Invoices = () => {
             </Select>
           </div>
 
-          {/* Table */}
-          <div className="stat-card p-0 overflow-hidden">
+          <div className="p-0 overflow-hidden stat-card">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -443,7 +432,7 @@ const Invoices = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={6} className="py-8 text-center">
                       Loading...
                     </TableCell>
                   </TableRow>
@@ -467,7 +456,6 @@ const Invoices = () => {
                               <Printer className="w-4 h-4" />
                             </Button>
 
-                            {/* Update Invoice Button */}
                             <Button
                               size="icon"
                               variant="ghost"
@@ -500,7 +488,7 @@ const Invoices = () => {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={6} className="py-8 text-center">
                       No invoices found
                     </TableCell>
                   </TableRow>
@@ -510,13 +498,12 @@ const Invoices = () => {
           </div>
         </div>
 
-        {/* Preview Panel */}
         <div>
           {selectedInvoice ? (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="stat-card sticky top-6 space-y-4"
+              className="sticky space-y-4 stat-card top-6"
             >
               <h3 className="text-lg font-semibold">Invoice Preview</h3>
               <div className="space-y-1">
@@ -553,7 +540,7 @@ const Invoices = () => {
                 </Badge>
               </div>
 
-              <div className="pt-4 flex gap-2">
+              <div className="flex gap-2 pt-4">
                 <Button
                   size="sm"
                   variant="outline"
@@ -571,15 +558,14 @@ const Invoices = () => {
               </div>
             </motion.div>
           ) : (
-            <div className="stat-card text-center py-12">
-              <Eye className="mx-auto mb-4 w-12 h-12 text-muted-foreground" />
+            <div className="py-12 text-center stat-card">
+              <Eye className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
               <p>Select an invoice to preview</p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Modals */}
       <SelectContainerModal
         open={selectContainerOpen}
         onOpenChange={setSelectContainerOpen}
@@ -593,7 +579,7 @@ const Invoices = () => {
             inDate: container.receive_date,
             outDate: container.out_date,
             rawRequest: container,
-            existingInvoice: null, // Generate new invoice
+            existingInvoice: null, 
           });
           setGenerateInvoiceOpen(true);
         }}

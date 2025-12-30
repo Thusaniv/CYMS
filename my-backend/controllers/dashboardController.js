@@ -2,32 +2,23 @@ const db = require("../config/db");
 
 exports.getStats = async (req, res) => {
     try {
-
-        
-        // Get today's date range
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
-
-        // Containers IN today
         const [containersInToday] = await db.query(
             `SELECT COUNT(*) as count FROM containers WHERE receive_date >= ? AND receive_date < ?`,
             [today, tomorrow]
         );
 
-        // Containers OUT today
         const [containersOutToday] = await db.query(
             `SELECT COUNT(*) as count FROM containers WHERE out_date >= ? AND out_date < ?`,
             [today, tomorrow]
         );
 
-        // Currently in yard (not checked out)
         const [currentlyInYard] = await db.query(
             `SELECT COUNT(*) as count FROM containers WHERE (is_out = 0 OR is_out IS NULL)`
         );
-
-        // Overstayed containers (more than 7 days in yard)
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
         const [overstayed] = await db.query(
@@ -37,7 +28,6 @@ exports.getStats = async (req, res) => {
             [sevenDaysAgo]
         );
 
-        // Revenue this month (from invoices)
         const now = new Date();
         const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         const firstDayOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -51,7 +41,6 @@ exports.getStats = async (req, res) => {
             [firstDayOfMonth, firstDayOfNextMonth]
         );
 
-        // Get currency from yard settings
         const [yardSettings] = await db.query(
             `SELECT currency FROM yard_settings WHERE id = 1`
         );
@@ -80,7 +69,6 @@ exports.getStats = async (req, res) => {
 
 exports.getWeeklyMovement = async (req, res) => {
     try {
-        // Get data for the last 7 days
         const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const weekData = [];
 
@@ -91,13 +79,11 @@ exports.getWeeklyMovement = async (req, res) => {
             const nextDate = new Date(date);
             nextDate.setDate(nextDate.getDate() + 1);
 
-            // Containers IN
             const [containersIn] = await db.query(
                 `SELECT COUNT(*) as count FROM containers WHERE receive_date >= ? AND receive_date < ?`,
                 [date, nextDate]
             );
 
-            // Containers OUT
             const [containersOut] = await db.query(
                 `SELECT COUNT(*) as count FROM containers WHERE out_date >= ? AND out_date < ?`,
                 [date, nextDate]
@@ -131,7 +117,6 @@ exports.getCustomerBreakdown = async (req, res) => {
        LIMIT 5`
         );
 
-        // Add colors for the pie chart
         const colors = [
             "hsl(var(--chart-1))",
             "hsl(var(--chart-2))",
@@ -155,7 +140,6 @@ exports.getCustomerBreakdown = async (req, res) => {
 
 exports.getRecentActivity = async (req, res) => {
     try {
-        // Get recent containers (both IN and OUT)
         const [recentIn] = await db.query(
             `SELECT 
         c.id,
@@ -191,7 +175,6 @@ exports.getRecentActivity = async (req, res) => {
        LIMIT 3`
         );
 
-        // Combine and sort by time
         const combined = [...recentIn, ...recentOut]
             .sort((a, b) => new Date(b.activity_time) - new Date(a.activity_time))
             .slice(0, 5)

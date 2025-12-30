@@ -40,9 +40,6 @@ const Settings = () => {
     currency: "LKR",
   });
 
-  // =============================
-  // LOAD SETTINGS
-  // =============================
   useEffect(() => {
     const fetchSettings = async () => {
       try {
@@ -83,9 +80,6 @@ const Settings = () => {
     fetchSettings();
   }, [toast]);
 
-  // =============================
-  // HANDLE FILE CHANGE
-  // =============================
   const handleLogoChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -94,20 +88,15 @@ const Settings = () => {
     }
   };
 
-  // =============================
-  // SAVE SETTINGS
-  // =============================
   const handleSave = async () => {
     try {
       const token = localStorage.getItem("token");
       const formData = new FormData();
 
-      // Append text settings
       Object.keys(settings).forEach(key => {
         formData.append(key, settings[key]);
       });
 
-      // Append logo if selected
       if (logoFile) {
         formData.append("logo", logoFile);
       }
@@ -119,7 +108,6 @@ const Settings = () => {
         },
       });
 
-      // Update preview if new logo returned (optional, but good practice)
       if (res.data.logo) {
         setLogoPreview(`/uploads/${res.data.logo}`);
       }
@@ -160,7 +148,6 @@ const Settings = () => {
         transition={{ duration: 0.4 }}
         className="max-w-4xl space-y-8"
       >
-        {/* ================= Yard Info ================= */}
         <div className="stat-card">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2 rounded-lg bg-primary/10">
@@ -174,7 +161,7 @@ const Settings = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
               <Label>Yard Name</Label>
               <Input
@@ -219,12 +206,12 @@ const Settings = () => {
             <div className="md:col-span-2">
               <Label>Logo</Label>
               <div className="flex items-center gap-4 mt-2">
-                <div className="relative w-24 h-24 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed overflow-hidden">
+                <div className="relative flex items-center justify-center w-24 h-24 overflow-hidden border-2 border-dashed rounded-lg bg-muted">
                   {logoPreview ? (
                     <img
                       src={logoPreview}
                       alt="Yard Logo"
-                      className="w-full h-full object-contain"
+                      className="object-contain w-full h-full"
                     />
                   ) : (
                     <Building className="w-8 h-8 text-muted-foreground" />
@@ -246,7 +233,6 @@ const Settings = () => {
           </div>
         </div>
 
-        {/* ================= Rates ================= */}
         <div className="stat-card">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2 rounded-lg bg-success/10">
@@ -260,7 +246,7 @@ const Settings = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             <InputField
               label="Ground Rent (20ft) / Day"
               value={settings.groundRent20ft}
@@ -315,7 +301,6 @@ const Settings = () => {
           </div>
         </div>
 
-        {/* ================= Save ================= */}
         <div className="flex justify-end">
           <Button size="lg" onClick={handleSave} className="gap-2">
             <Save className="w-4 h-4" />
@@ -327,7 +312,6 @@ const Settings = () => {
   );
 };
 
-// ================= Helper =================
 const InputField = ({ label, value, onChange }) => (
   <div>
     <Label>{label}</Label>

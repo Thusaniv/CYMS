@@ -19,7 +19,6 @@ import Reports from "./pages/Report";
 
 const queryClient = new QueryClient();
 
-// 🛡 Simple Private Route to protect pages
 function PrivateRoute({ children }) {
   const isLoggedIn = localStorage.getItem("token");
   return isLoggedIn ? children : <Navigate to="/" replace />;
@@ -35,10 +34,8 @@ function App() {
         <BrowserRouter>
           <Routes>
 
-            {/* LOGIN PAGE */}
             <Route path="/" element={<Auth />} />
 
-            {/* PROTECTED ROUTES */}
             <Route
               path="/dashboard"
               element={
@@ -119,7 +116,6 @@ function App() {
               }
             />
 
-            {/* 404 */}
             <Route path="*" element={<NotFound />} />
 
           </Routes>

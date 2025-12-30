@@ -1,6 +1,5 @@
 const db = require("../config/db");
 
-// Helper to format date strings to YYYY-MM-DD
 const formatDate = (d) => {
   if (!d) return null;
   const dt = new Date(d);
@@ -11,7 +10,6 @@ exports.getReport = async (req, res) => {
   try {
     const { customer, from, to } = req.query;
 
-    // Build filter clauses without alias so we can apply any alias when building queries
     const baseClauses = [];
     const params = [];
 
@@ -35,21 +33,18 @@ exports.getReport = async (req, res) => {
       return `WHERE ${baseClauses.map((c) => `${alias}.${c}`).join(" AND ")}`;
     };
 
-    // Summary values (containers)
     const whereC = makeWhere('c');
     const [totalContainers] = await db.query(
       `SELECT COUNT(*) as count FROM containers c ${whereC}`,
       params
     );
 
-    // Containers currently in yard (needs its own condition)
     const containersInYardWhere = whereC ? `${whereC} AND (c.is_out = 0 OR c.is_out IS NULL)` : `WHERE (c.is_out = 0 OR c.is_out IS NULL)`;
     const [containersInYard] = await db.query(
       `SELECT COUNT(*) as count FROM containers c ${containersInYardWhere}`,
       params
     );
 
-    // Revenue (join invoices -> containers as c2)
     const whereC2 = makeWhere('c2');
     const [revenue] = await db.query(
       `SELECT COALESCE(SUM(total_amount),0) as total FROM invoices i
@@ -58,14 +53,12 @@ exports.getReport = async (req, res) => {
       params
     );
 
-    // Average storage days (for containers)
     const [avgDays] = await db.query(
       `SELECT AVG(DATEDIFF(COALESCE(c.out_date, NOW()), c.receive_date)) as avg_days
        FROM containers c ${whereC}`,
       params
     );
 
-    // Container records
     const [containers] = await db.query(
       `SELECT c.id, c.container_no as containerNo, cust.name as customer,
               DATE_FORMAT(c.receive_date, '%Y-%m-%d') as inDate,
@@ -81,7 +74,6 @@ exports.getReport = async (req, res) => {
       params
     );
 
-    // Invoice records
     const [invoices] = await db.query(
       `SELECT i.invoice_no as id, cust.name as customer, DATE_FORMAT(i.created_at, '%Y-%m-%d') as date,
               i.total_amount as amount, i.status, i.container_id as containers

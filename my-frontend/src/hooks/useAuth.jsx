@@ -1,4 +1,3 @@
-// src/hooks/useAuth.js
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../api/axios"
@@ -9,7 +8,6 @@ export const useAuth = () => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  // Load user from token on app start
   useEffect(() => {
     const loadUser = async () => {
       const token = localStorage.getItem("token");
@@ -24,7 +22,7 @@ export const useAuth = () => {
             Authorization: `Bearer ${token}`,
           },
         });
-        setUser(res.data); // { id, username, fullName }
+        setUser(res.data);
         localStorage.setItem("user", JSON.stringify(res.data));
       } catch (err) {
         console.error("Invalid token or server error", err);
@@ -39,7 +37,6 @@ export const useAuth = () => {
     loadUser();
   }, []);
 
-  // Sign In with backend
   const signIn = async ({ username, password }) => {
     setError(null);
     try {
@@ -51,7 +48,6 @@ export const useAuth = () => {
       const { token } = res.data;
       localStorage.setItem("token", token);
 
-      // Fetch user data
       const userRes = await axios.get(`/auth/me`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -62,7 +58,7 @@ export const useAuth = () => {
       localStorage.setItem("user", JSON.stringify(loggedUser));
       setUser(loggedUser);
 
-      navigate("/dashboard"); // or wherever your dashboard is
+      navigate("/dashboard"); 
       return true;
     } catch (err) {
       console.error("Login failed:", err);
@@ -73,7 +69,6 @@ export const useAuth = () => {
     }
   };
 
-  // Sign Up (optional - if you want to allow registration from frontend)
   const signUp = async ({ username, password, fullName }) => {
     setError(null);
     try {
@@ -82,7 +77,6 @@ export const useAuth = () => {
         password,
         fullName,
       });
-      // After successful registration, auto-login
       const success = await signIn({ username, password });
       return success;
     } catch (err) {
@@ -94,13 +88,12 @@ export const useAuth = () => {
     }
   };
 
-  // Sign Out
   const signOut = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
     setError(null);
-    navigate("/"); // back to login page
+    navigate("/"); 
   };
 
   return {

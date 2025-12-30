@@ -36,15 +36,6 @@ const SelectContainerModal = ({ open, onOpenChange, onSelect }) => {
             const res = await api.get("/containers", {
                 headers: { Authorization: `Bearer ${token}` }
             });
-
-            // Filter only pending invoice status (assuming backend join logic "pending" means no invoice)
-            // But wait, my previous logic in ContainerList used invoice_id check in the Frontend to determine status?
-            // Or backend returns raw data?
-            // ContainerList does logic: 
-            // invoiceStatus: c.invoice_id ? ... : "pending"
-
-            // So we need to replicate that logic or trust backend
-            // Let's filter for ones where invoice_id is NULL
             const pending = res.data.filter(c => !c.invoice_id);
 
             setContainers(pending);
@@ -69,7 +60,7 @@ const SelectContainerModal = ({ open, onOpenChange, onSelect }) => {
 
                 <div className="space-y-4">
                     <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <Search className="absolute w-4 h-4 -translate-y-1/2 left-3 top-1/2 text-muted-foreground" />
                         <Input
                             placeholder="Search container..."
                             value={searchTerm}
@@ -91,7 +82,7 @@ const SelectContainerModal = ({ open, onOpenChange, onSelect }) => {
                             <TableBody>
                                 {loading ? (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center py-4">Loading...</TableCell>
+                                        <TableCell colSpan={4} className="py-4 text-center">Loading...</TableCell>
                                     </TableRow>
                                 ) : filtered.length > 0 ? (
                                     filtered.map((c) => (
@@ -108,7 +99,7 @@ const SelectContainerModal = ({ open, onOpenChange, onSelect }) => {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-center py-4 text-muted-foreground">
+                                        <TableCell colSpan={4} className="py-4 text-center text-muted-foreground">
                                             No pending containers found
                                         </TableCell>
                                     </TableRow>

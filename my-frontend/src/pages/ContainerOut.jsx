@@ -36,7 +36,6 @@ const ContainerOut = () => {
         const res = await api.get("/containers", {
           headers: { Authorization: `Bearer ${token}` },
         });
-        // Filter out containers that have already left
         const inYard = res.data.filter(c => !c.is_out);
         setContainersInYard(inYard);
       } catch (error) {
@@ -53,7 +52,6 @@ const ContainerOut = () => {
   }, []);
 
   const handleContainerSelect = (containerId) => {
-    // containerId is usually a number from DB, but might be string in select value
     const container = containersInYard.find((c) => c.id == containerId);
     setSelectedContainer(container || null);
   };
@@ -83,10 +81,8 @@ const ContainerOut = () => {
         description: `Container ${selectedContainer.container_no} has been successfully checked out.`,
       });
 
-      // Remove from list
       setContainersInYard((prev) => prev.filter(c => c.id !== selectedContainer.id));
       setSelectedContainer(null);
-      // Reset form
       setFormData(prev => ({
         ...prev,
         outVehicleNo: "",
@@ -105,7 +101,6 @@ const ContainerOut = () => {
   };
 
   const daysStayed = selectedContainer ? calculateDaysStayed(selectedContainer.receive_date) : 0;
-  // Determine overstay status (example logic: > 14 days is overstayed)
   const isOverstayed = daysStayed > 14;
 
   return (
@@ -125,7 +120,7 @@ const ContainerOut = () => {
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Container Selection */}
           <div className="stat-card">
-            <h3 className="text-lg font-semibold text-foreground mb-6">Select Container</h3>
+            <h3 className="mb-6 text-lg font-semibold text-foreground">Select Container</h3>
             <div className="space-y-2">
               <Label htmlFor="container">Container in Yard *</Label>
               <Select onValueChange={handleContainerSelect}>
@@ -141,7 +136,7 @@ const ContainerOut = () => {
                         <span className="text-muted-foreground">{container.customer_name || 'Unknown'}</span>
                         {/* Example status check */}
                         {container.status === "full" && (
-                          <Badge variant="outline" className="text-xs ml-2">Full</Badge>
+                          <Badge variant="outline" className="ml-2 text-xs">Full</Badge>
                         )}
                       </div>
                     </SelectItem>
@@ -155,9 +150,9 @@ const ContainerOut = () => {
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
-                className="mt-6 p-4 rounded-lg bg-muted/50 border border-border/50"
+                className="p-4 mt-6 border rounded-lg bg-muted/50 border-border/50"
               >
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                   <div className="flex items-center gap-2">
                     <Container className="w-4 h-4 text-muted-foreground" />
                     <div>
@@ -180,7 +175,7 @@ const ContainerOut = () => {
                       <p className="text-sm font-medium">
                         {daysStayed} days
                         {isOverstayed && (
-                          <Badge variant="destructive" className="text-xs ml-2">Overstayed</Badge>
+                          <Badge variant="destructive" className="ml-2 text-xs">Overstayed</Badge>
                         )}
                       </p>
                     </div>
@@ -192,8 +187,8 @@ const ContainerOut = () => {
 
           {/* Checkout Details */}
           <div className="stat-card">
-            <h3 className="text-lg font-semibold text-foreground mb-6">Checkout Details</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <h3 className="mb-6 text-lg font-semibold text-foreground">Checkout Details</h3>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="outDate">Out Date *</Label>
                 <Input

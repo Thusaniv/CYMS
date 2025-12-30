@@ -19,7 +19,6 @@ const ViewContainerModal = ({ open, onOpenChange, container }) => {
                 </DialogHeader>
 
                 <div className="space-y-6">
-                    {/* Header Info */}
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-2xl font-bold">{container.containerNo}</p>
@@ -32,7 +31,6 @@ const ViewContainerModal = ({ open, onOpenChange, container }) => {
 
                     <Separator />
 
-                    {/* Details Grid */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label className="text-xs text-muted-foreground">Size</Label>
@@ -61,8 +59,6 @@ const ViewContainerModal = ({ open, onOpenChange, container }) => {
                     </div>
 
                     <Separator />
-
-                    {/* Additional Info */}
                     <div className="space-y-2">
                         <div>
                             <Label className="text-xs text-muted-foreground">Location</Label>
@@ -73,7 +69,7 @@ const ViewContainerModal = ({ open, onOpenChange, container }) => {
                         </div>
                         <div>
                             <Label className="text-xs text-muted-foreground">Cargo Description</Label>
-                            <p className="text-sm mt-1">{container.rawRequest?.cargo || "No description provided"}</p>
+                            <p className="mt-1 text-sm">{container.rawRequest?.cargo || "No description provided"}</p>
                         </div>
                     </div>
                 </div>

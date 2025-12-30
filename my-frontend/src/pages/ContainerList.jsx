@@ -60,7 +60,6 @@ const ContainerList = () => {
     fetchContainers();
   }, []);
 
-  // Helper to calculate days stayed
   const calculateDaysStayed = (receiveDate, outDate) => {
     if (!receiveDate) return 0;
     const start = new Date(receiveDate);
@@ -69,7 +68,6 @@ const ContainerList = () => {
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   };
 
-  // Map backend data to frontend structure for easier filtering/display
   const processedContainers = containers.map(c => {
     const isOut = c.is_out === 1;
     return {
@@ -83,13 +81,9 @@ const ContainerList = () => {
       inDate: c.receive_date,
       outDate: c.out_date,
       daysStayed: calculateDaysStayed(c.receive_date, c.out_date),
-      // If we have an invoice_id, then it is generated (or completed/paid). 
-      // If linked_invoice_status is "paid" or "completed", assume completed.
-      // Otherwise if invoice_id exists, it's "generated".
-      // Fallback: If no invoice_id, use "pending".
       invoiceStatus: c.invoice_id ? (c.linked_invoice_status === "paid" || c.linked_invoice_status === "completed" ? "completed" : "generated") : "pending",
       location: isOut ? "departed" : "in-yard",
-      rawRequest: c // keep raw data needed
+      rawRequest: c 
     };
   });
 
@@ -106,9 +100,7 @@ const ContainerList = () => {
 
   const uniqueCustomers = [...new Set(processedContainers.map((c) => c.customer))];
 
-  // Export to Excel function
   const handleExport = () => {
-    // Prepare data for export
     const exportData = filteredContainers.map((container) => ({
       'Container No': container.containerNo,
       'Customer': container.customer,
@@ -123,34 +115,29 @@ const ContainerList = () => {
       'Location': container.location === 'in-yard' ? 'In Yard' : 'Departed'
     }));
 
-    // Create worksheet
     const worksheet = XLSX.utils.json_to_sheet(exportData);
 
-    // Set column widths
     const columnWidths = [
-      { wch: 15 }, // Container No
-      { wch: 20 }, // Customer
-      { wch: 8 },  // Size
-      { wch: 10 }, // Status
-      { wch: 12 }, // IN Vehicle
-      { wch: 12 }, // OUT Vehicle
-      { wch: 12 }, // IN Date
-      { wch: 12 }, // OUT Date
-      { wch: 12 }, // Days Stayed
-      { wch: 15 }, // Invoice Status
-      { wch: 12 }  // Location
+      { wch: 15 }, 
+      { wch: 20 }, 
+      { wch: 8 },  
+      { wch: 10 }, 
+      { wch: 12 }, 
+      { wch: 12 }, 
+      { wch: 12 }, 
+      { wch: 12 }, 
+      { wch: 12 },
+      { wch: 15 }, 
+      { wch: 12 }  
     ];
     worksheet['!cols'] = columnWidths;
 
-    // Create workbook
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Containers');
 
-    // Generate filename with current date
     const date = new Date().toISOString().split('T')[0];
     const filename = `Container_List_${date}.xlsx`;
 
-    // Download file
     XLSX.writeFile(workbook, filename);
   };
 
@@ -175,11 +162,10 @@ const ContainerList = () => {
         transition={{ duration: 0.4 }}
         className="space-y-6"
       >
-        {/* Filters */}
         <div className="stat-card">
-          <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute w-4 h-4 -translate-y-1/2 left-3 top-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by container number or customer..."
                 value={searchTerm}
@@ -218,8 +204,7 @@ const ContainerList = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="stat-card p-0 overflow-hidden">
+        <div className="p-0 overflow-hidden stat-card">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -238,7 +223,7 @@ const ContainerList = () => {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
+                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                     Loading containers...
                   </TableCell>
                 </TableRow>
@@ -251,7 +236,7 @@ const ContainerList = () => {
                     transition={{ duration: 0.2, delay: index * 0.03 }}
                     className={cn(
                       "table-row-hover",
-                      container.daysStayed > 14 && // Example threshold
+                      container.daysStayed > 14 && 
                       container.location === "in-yard" &&
                       "bg-destructive/5"
                     )}
@@ -310,7 +295,7 @@ const ContainerList = () => {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8"
+                          className="w-8 h-8"
                           onClick={() => {
                             setSelectedContainer(container);
                             setViewModalOpen(true);
@@ -321,7 +306,7 @@ const ContainerList = () => {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8"
+                          className="w-8 h-8"
                           onClick={() => {
                             setSelectedContainer(container);
                             setEditModalOpen(true);
@@ -336,7 +321,7 @@ const ContainerList = () => {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
+                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                     No containers found.
                   </TableCell>
                 </TableRow>

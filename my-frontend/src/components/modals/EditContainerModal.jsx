@@ -48,12 +48,7 @@ const EditContainerModal = ({ open, onOpenChange, container, onUpdate }) => {
 
         try {
             const token = localStorage.getItem("token");
-
-            // Prepare payload - mapping frontend names back to what backend expects if specific names needed
-            // Our backend updateDetails expects: containerNo, size, status, customer_id (not editing customer for now), vehicleNo, cargo
-            // We'll only send what we allow editing.
-
-            const payload = {
+                const payload = {
                 containerNo: formData.containerNo,
                 size: formData.size,
                 status: formData.status,

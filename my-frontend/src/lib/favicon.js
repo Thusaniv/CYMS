@@ -1,22 +1,17 @@
-// Update favicon dynamically
 export const updateFavicon = (logoPath) => {
     if (!logoPath) return;
 
-    // Remove existing favicon links
     const existingLinks = document.querySelectorAll("link[rel*='icon']");
     existingLinks.forEach(link => link.remove());
 
-    // Create new favicon link
     const link = document.createElement('link');
     link.rel = 'icon';
     link.type = 'image/x-icon';
     link.href = logoPath;
 
-    // Add to document head
     document.head.appendChild(link);
 };
 
-// Fetch and set favicon from yard settings
 export const setFaviconFromSettings = async () => {
     try {
         const token = localStorage.getItem('token');

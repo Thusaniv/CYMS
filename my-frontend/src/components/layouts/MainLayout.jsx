@@ -10,12 +10,11 @@ export function MainLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Mobile Header */}
-      <div className="lg:hidden flex items-center p-4 border-b bg-background sticky top-0 z-30">
+      <div className="sticky top-0 z-30 flex items-center p-4 border-b lg:hidden bg-background">
         <Button variant="ghost" size="icon" onClick={() => setMobileOpen(!mobileOpen)} className="mr-2">
-          <Menu className="h-6 w-6" />
+          <Menu className="w-6 h-6" />
         </Button>
-        <span className="font-semibold text-lg">CYMS</span>
+        <span className="text-lg font-semibold">CYMS</span>
       </div>
 
       <Sidebar 
@@ -24,11 +23,9 @@ export function MainLayout({ children }) {
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
       />
-      
-      {/* Overlay */}
       {mobileOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}

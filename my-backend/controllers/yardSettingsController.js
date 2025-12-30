@@ -14,7 +14,6 @@ exports.saveSettings = async (req, res) => {
     try {
         const data = { ...req.body };
 
-        // If a file was uploaded, add its filename to the data
         if (req.file) {
             data.logo = req.file.filename;
         }

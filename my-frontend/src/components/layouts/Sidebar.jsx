@@ -42,7 +42,6 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, setMobileOpen }) {
         "w-64"
       )}
     >
-      {/* Logo Section */}
       <div className="flex items-center h-16 px-4 border-b border-sidebar-border">
         <div className="flex items-center gap-3 overflow-hidden">
           <div className="flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-lg bg-sidebar-primary">
@@ -61,7 +60,6 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, setMobileOpen }) {
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex flex-col gap-1 p-3 mt-2">
         {navItems.map((item) => (
           <NavLink
@@ -82,7 +80,6 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, setMobileOpen }) {
         ))}
       </nav>
 
-      {/* Logout & Collapse */}
       <div className="absolute left-0 right-0 px-3 space-y-2 bottom-4">
         <Button
           variant="ghost"

@@ -33,8 +33,6 @@ function ContainerIn() {
     receiveDate: new Date().toISOString().split("T")[0],
   });
 
-
-  // Fetch customers from backend
   useEffect(() => {
     const fetchCustomers = async () => {
       try {
@@ -105,7 +103,6 @@ function ContainerIn() {
         className="max-w-4xl"
       >
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Container Details */}
           <div className="stat-card">
             <h3 className="mb-6 text-lg font-semibold text-foreground">
               Container Details
@@ -182,7 +179,6 @@ function ContainerIn() {
             </div>
           </div>
 
-          {/* Vehicle & Cargo Details */}
           <div className="stat-card">
             <h3 className="mb-6 text-lg font-semibold text-foreground">
               Vehicle & Cargo
@@ -242,7 +238,6 @@ function ContainerIn() {
             </div>
           </div>
 
-          {/* Actions */}
           <div className="flex items-center gap-4">
             <Button type="submit" size="lg" className="gap-2">
               <Save className="w-4 h-4" />

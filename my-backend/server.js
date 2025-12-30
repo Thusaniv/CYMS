@@ -14,11 +14,9 @@ dotenv.config();
 
 const app = express();
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// Routes
 app.use('/api/auth', authRoutes);
 app.use("/api/containers", containerRoutes);
 app.use("/api/customers", customerRoutes);

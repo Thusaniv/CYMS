@@ -42,7 +42,6 @@ import { format } from "date-fns";
 import { cn } from "../lib/utils";
 import api from "../api/axios";
 
-// Remote data
 const initialCustomers = [];
 const initialContainers = [];
 const initialInvoices = [];
@@ -62,7 +61,6 @@ export default function Reports() {
     avgStorageDays: 0,
   });
 
-  // Fetch customers and report data; refetch when filters change
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -157,7 +155,6 @@ export default function Reports() {
          
         </PageHeader>
 
-        {/* Filters Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -254,7 +251,6 @@ export default function Reports() {
           </Card>
         </motion.div>
 
-        {/* Summary Cards */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -318,7 +314,6 @@ export default function Reports() {
           </Card>
         </motion.div>
 
-        {/* Data Tables */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

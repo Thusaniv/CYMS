@@ -101,7 +101,7 @@ const Plugging = () => {
     await api.post("/pluggings/start", {
       containerNo: formData.containerNo,
       temperature: formData.temperature || null,
-      ratePerHr: rate, // Clean number
+      ratePerHr: rate, 
     });
 
     setStartModalOpen(false);
@@ -278,7 +278,6 @@ const Plugging = () => {
         </div>
       </motion.div>
 
-      {/* Start Plugging Modal */}
       <Dialog open={startModalOpen} onOpenChange={setStartModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -334,7 +333,6 @@ const Plugging = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Stop Modal */}
       <Dialog open={stopModalOpen} onOpenChange={setStopModalOpen}>
         <DialogContent>
           <DialogHeader>
