@@ -166,6 +166,15 @@ exports.getItems = async (req, res) => {
   }
 };
 
+exports.getIncoming = async (req, res) => {
+  try {
+    res.json(await Warehouse.getIncoming());
+  } catch (err) {
+    console.error("GET INCOMING ERROR:", err);
+    res.status(500).json({ message: "Failed to load incoming stock" });
+  }
+};
+
 exports.createItem = async (req, res) => {
   try {
     if (!req.body.item_name || !req.body.in_date) {
