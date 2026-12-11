@@ -1,418 +1,440 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Home,
+  Package,
+  Printer,
+  Search,
+} from "lucide-react";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
 import api from "../../api/axios";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
-import { useToast } from "../../hooks/use-toast";
-import { Store, Receipt, Users, Calculator, TicketCheck, Printer } from "lucide-react";
 import { printGatePassSlip } from "../../lib/printGatePass";
+import OutboundModal from "../../components/warehouse/OutboundModal";
+import { useAuth } from "../../hooks/useAuth";
+import { hasPermission } from "../../lib/permissions";
 
-const PATHS = [
-  {
-    id: "direct_to_store",
-    title: "Path 1: Direct to Store",
-    desc: "Transfer own store stock directly to the shop/store (no slab charge).",
-    icon: Store,
-    ownerType: "internal",
-  },
-  {
-    id: "store_invoice_pickup",
-    title: "Path 2: Store Invoice & Pickup",
-    desc: "Customer invoiced in store & comes to warehouse to collect with Gate Pass.",
-    icon: Receipt,
-    ownerType: "internal",
-  },
-  {
-    id: "outside_customer_pickup",
-    title: "Path 3: Outside Customer Pickup",
-    desc: "Outside customer collects stored items after dates finish — Slab Pricing applies.",
-    icon: Users,
-    ownerType: "outside",
-  },
+const paths = [
+  { key: "all", label: "View all" },
+  { key: "direct_to_store", label: "Direct to store" },
+  { key: "store_invoice_pickup", label: "Invoice pickup" },
+  { key: "outside_customer_pickup", label: "Outside customer" },
 ];
 
 export default function WarehouseOutbound() {
-  const { toast } = useToast();
-  const [activePath, setActivePath] = useState("direct_to_store");
-  const [items, setItems] = useState([]);
-  const [seriesMap, setSeriesMap] = useState({});
-  const [slabPreview, setSlabPreview] = useState(null);
-  const [result, setResult] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [records, setRecords] = useState([]);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const { user } = useAuth();
 
-  const [form, setForm] = useState({
-    item_id: "",
-    quantity_out: "",
-    out_date: new Date().toISOString().slice(0, 10),
-    invoice_no: "",
-    pass_no: "",
-    lorry_no: "",
-    person_name: "",
-    person_id_no: "",
-    payment_status: "paid",
-    payment_method: "Cash",
-    notes: "",
-  });
-
-  const loadItems = () => {
-    api.get("/warehouse/items").then((res) => setItems(res.data)).catch(console.error);
-  };
-
-  useEffect(() => {
-    loadItems();
-    api
-      .get("/warehouse/number-series")
-      .then((res) => {
-        const m = {};
-        (res.data || []).forEach((s) => (m[s.series_key] = s));
-        setSeriesMap(m);
-      })
-      .catch(console.error);
-  }, []);
-
-  const currentPathMeta = PATHS.find((p) => p.id === activePath);
-  const availableItems = items.filter(
-    (i) =>
-      i.owner_type === currentPathMeta.ownerType &&
-      Number(i.remaining_quantity) > 0 &&
-      i.status !== "out"
-  );
-
-  const selectedItem = availableItems.find((i) => String(i.id) === String(form.item_id));
-
-  // Auto-calculate slab preview for Path 3
-  useEffect(() => {
-    if (
-      activePath === "outside_customer_pickup" &&
-      selectedItem &&
-      form.out_date &&
-      Number(form.quantity_out) > 0
-    ) {
-      api
-        .get("/warehouse/slabs/preview", {
-          params: {
-            inDate: String(selectedItem.in_date).slice(0, 10),
-            outDate: form.out_date,
-            quantity: form.quantity_out,
-          },
-        })
-        .then((res) => setSlabPreview(res.data))
-        .catch(() => setSlabPreview(null));
-    } else {
-      setSlabPreview(null);
-    }
-  }, [activePath, selectedItem, form.out_date, form.quantity_out]);
-
-  const handlePathChange = (pathId) => {
-    setActivePath(pathId);
-    setForm({ ...form, item_id: "", quantity_out: "", invoice_no: "" });
-    setSlabPreview(null);
-    setResult(null);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setResult(null);
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const submittedForm = { ...form };
-      const itemSnapshot = selectedItem;
-      const res = await api.post("/warehouse/outbound", {
-        ...form,
-        outbound_path: activePath,
-      });
-      setResult({
-        ...res.data,
-        printData: {
-          pass_no: res.data.passNo || itemSnapshot?.batch_code || "TRANSFER",
-          pass_type:
-            activePath === "direct_to_store"
-              ? "out_store"
-              : activePath === "store_invoice_pickup"
-              ? "out_invoice"
-              : "out_outside",
-          batch_code: itemSnapshot?.batch_code,
-          item_name: itemSnapshot?.item_name,
-          quantity_moved: submittedForm.quantity_out,
-          unit: itemSnapshot?.unit,
-          customer_name: itemSnapshot?.customer_name || "Own Store",
-          customer_phone: itemSnapshot?.customer_phone,
-          invoice_ref: submittedForm.invoice_no,
-          lorry_no: submittedForm.lorry_no,
-          person_name: submittedForm.person_name || "Store Staff",
-          person_id_no: submittedForm.person_id_no,
-          slab_days: res.data.daysStored,
-          slab_amount: res.data.totalCharge,
-          status: "active",
-        },
-      });
-      toast({
-        title: "Outbound Processed",
-        description: res.data.passNo
-          ? `Gate Pass ${res.data.passNo} generated`
-          : "Items transferred out successfully",
-      });
-      setForm({
-        ...form,
-        item_id: "",
-        quantity_out: "",
-        invoice_no: "",
-        pass_no: "",
-        lorry_no: "",
-        person_name: "",
-        person_id_no: "",
-        notes: "",
-      });
-      loadItems();
-    } catch (err) {
-      toast({
-        title: "Error",
-        description: err.response?.data?.message || "Failed to process outbound",
-        variant: "destructive",
-      });
+      const response = await api.get("/warehouse/outbound");
+      setRecords(response.data);
+      setError("");
+    } catch {
+      setError("Could not load outbound records. Please try again.");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const updatePass = async (action) => {
+    setUpdating(true);
+    setActionError("");
+    try {
+      await api.patch(
+        `/warehouse/gate-passes/${selected.gate_pass_id}/${action}`,
+      );
+      setSelected(null);
+      await load();
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || "Could not update gate pass.",
+      );
+    } finally {
+      setUpdating(false);
     }
   };
+
+  const filtered = records.filter(
+    (record) =>
+      (filter === "all" || record.outbound_path === filter) &&
+      [
+        record.batch_code,
+        record.item_name,
+        record.pass_no,
+        record.customer_name,
+        record.lorry_no,
+        record.person_name,
+        record.invoice_no,
+      ].some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+      ),
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pages);
+  const visible = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const cell = "px-4 py-3.5 align-middle";
+  const iconButton =
+    "inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-600 disabled:opacity-40";
 
   return (
     <WarehouseLayout>
-      <div className="max-w-6xl mx-auto space-y-5">
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl px-6 py-4 shadow-md">
-          <h1 className="text-xl font-bold tracking-tight">Warehouse Outbound (3 Paths)</h1>
-          <p className="text-xs text-slate-300 mt-0.5">
-            Choose how items leave the cooling warehouse. Slab pricing applies only to Path 3 (Outside Customers).
-          </p>
-        </div>
-
-        {/* 3 Path Selector Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {PATHS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => handlePathChange(p.id)}
-              className={`p-4 rounded-xl border text-left transition ${
-                activePath === p.id
-                  ? "border-cyan-600 bg-cyan-50/50 ring-1 ring-cyan-600"
-                  : "bg-card hover:bg-muted/40"
-              }`}
+      <div className="incoming-page mx-auto max-w-7xl space-y-2 text-slate-800">
+        <section className="incoming-header">
+          <div className="incoming-header-row">
+            <div>
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+                <Link
+                  to="/warehouse/dashboard"
+                  aria-label="Warehouse dashboard"
+                >
+                  <Home size={16} />
+                </Link>
+                <ChevronRight size={14} />
+                <span>Warehouse Outbound</span>
+              </nav>
+              <h1>Warehouse Outbound</h1>
+              <p>Manage outgoing stock, customer pickups and gate passes.</p>
+            </div>
+            <OutboundModal onCreated={load} />
+          </div>
+        </section>
+        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
+          <div className="incoming-toolbar">
+            <div
+              className="incoming-filters"
+              aria-label="Filter outbound stock"
             >
-              <p.icon className={`w-5 h-5 mb-2 ${activePath === p.id ? "text-cyan-600" : "text-muted-foreground"}`} />
-              <div className="font-semibold text-sm">{p.title}</div>
-              <div className="text-xs text-muted-foreground mt-1">{p.desc}</div>
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit} className="bg-card border rounded-2xl p-6 space-y-5 shadow-sm">
-          <div
-            className={`grid grid-cols-1 sm:grid-cols-2 ${
-              activePath === "store_invoice_pickup" ? "lg:grid-cols-4" : "lg:grid-cols-3"
-            } gap-4`}
-          >
-            <div>
-              <Label>Select Batch / Item *</Label>
-              <select
-                required
-                className="w-full h-10 mt-1 rounded-md border border-input bg-background px-3 text-sm"
-                value={form.item_id}
-                onChange={(e) => {
-                  const itm = availableItems.find((i) => String(i.id) === e.target.value);
-                  setForm({
-                    ...form,
-                    item_id: e.target.value,
-                    quantity_out: itm ? itm.remaining_quantity : "",
-                  });
+              {paths.map((path) => (
+                <button
+                  key={path.key}
+                  type="button"
+                  onClick={() => {
+                    setFilter(path.key);
+                    setPage(1);
+                  }}
+                  aria-pressed={filter === path.key}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium ${filter === path.key ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+                >
+                  {path.label}{" "}
+                  <span
+                    className={
+                      filter === path.key ? "text-slate-300" : "text-slate-400"
+                    }
+                  >
+                    {path.key === "all"
+                      ? records.length
+                      : records.filter(
+                          (record) => record.outbound_path === path.key,
+                        ).length}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <label className="flex h-9 w-full items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-slate-400 sm:w-56">
+              <Search size={15} />
+              <input
+                aria-label="Search outbound stock"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
                 }}
-              >
-                <option value="">Select item in cooling...</option>
-                {availableItems.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.batch_code} — {i.item_name} ({i.remaining_quantity} {i.unit} left)
-                    {i.customer_name ? ` [${i.customer_name}]` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <Label>Quantity Out {selectedItem ? `(Max: ${selectedItem.remaining_quantity} ${selectedItem.unit})` : ""} *</Label>
-              <Input
-                required
-                type="number"
-                step="0.01"
-                min="0.01"
-                max={selectedItem?.remaining_quantity || undefined}
-                className="mt-1"
-                value={form.quantity_out}
-                onChange={(e) => setForm({ ...form, quantity_out: e.target.value })}
+                placeholder="Search"
+                className="w-full bg-transparent text-[13px] text-slate-700 outline-none"
               />
-            </div>
-
-            <div>
-              <Label>Out Date *</Label>
-              <Input
-                required
-                type="date"
-                className="mt-1"
-                value={form.out_date}
-                onChange={(e) => setForm({ ...form, out_date: e.target.value })}
-              />
-            </div>
-
-            {activePath === "store_invoice_pickup" && (
-              <div>
-                <Label>Store Invoice Number *</Label>
-                <Input
-                  required
-                  className="mt-1"
-                  value={form.invoice_no}
-                  onChange={(e) => setForm({ ...form, invoice_no: e.target.value })}
-                  placeholder="e.g. INV-STORE-1024"
-                />
-              </div>
-            )}
+            </label>
           </div>
-
-          {/* Gate Pass / Lorry & Human Details */}
-          <div className="border-t pt-4">
-            <h3 className="text-sm font-semibold mb-3">
-              Gate Pass / Lorry & Person Details{" "}
-              {activePath === "direct_to_store" ? "(Optional for Internal)" : "(Required for Warehouse Exit)"}
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <Label>Lorry / Vehicle No</Label>
-                <Input
-                  value={form.lorry_no}
-                  onChange={(e) => setForm({ ...form, lorry_no: e.target.value })}
-                  placeholder="e.g. WP-KA-9988"
-                />
-              </div>
-              <div>
-                <Label>Person / Driver Name {activePath !== "direct_to_store" ? "*" : ""}</Label>
-                <Input
-                  required={activePath !== "direct_to_store"}
-                  value={form.person_name}
-                  onChange={(e) => setForm({ ...form, person_name: e.target.value })}
-                  placeholder="Person picking up goods"
-                />
-              </div>
-              <div>
-                <Label>NIC / ID No</Label>
-                <Input
-                  value={form.person_id_no}
-                  onChange={(e) => setForm({ ...form, person_id_no: e.target.value })}
-                  placeholder="Optional ID number"
-                />
-              </div>
-              {seriesMap.warehouse_gate_pass?.mode === "manual" && (
-                <div>
-                  <Label>Gate Pass No (Manual) *</Label>
-                  <Input
-                    required
-                    value={form.pass_no}
-                    onChange={(e) => setForm({ ...form, pass_no: e.target.value })}
-                    placeholder="Enter Gate Pass No"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Live Slab Calculation & Payment for Path 3 */}
-          {activePath === "outside_customer_pickup" && slabPreview && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4">
-              <div className="flex items-start gap-3">
-                <Calculator className="w-5 h-5 text-amber-700 mt-0.5" />
-                <div className="text-sm text-amber-900">
-                  <div className="font-semibold">Slab Storage Charge Preview</div>
-                  <p className="mt-1">
-                    Stored for <strong>{slabPreview.daysStored} days</strong> ({slabPreview.slabDescription}) @{" "}
-                    <strong>Rs. {slabPreview.ratePerDay}/day/unit</strong> × {form.quantity_out} {selectedItem?.unit} ={" "}
-                    <strong className="text-base">Rs. {slabPreview.totalCharge.toFixed(2)}</strong>
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-amber-200/80">
-                <div>
-                  <Label>Payment Status</Label>
-                  <select
-                    className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
-                    value={form.payment_status}
-                    onChange={(e) => setForm({ ...form, payment_status: e.target.value })}
-                  >
-                    <option value="paid">Paid</option>
-                    <option value="pending">Pending (Collect Later)</option>
-                  </select>
-                </div>
-                <div>
-                  <Label>Payment Method</Label>
-                  <select
-                    className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
-                    value={form.payment_method}
-                    onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
-                    disabled={form.payment_status === "pending"}
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="Card">Card</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                  </select>
-                </div>
-              </div>
+          {error && (
+            <div role="alert" className="mb-4 text-sm text-red-700">
+              {error}{" "}
+              <button type="button" onClick={load} className="underline">
+                Retry
+              </button>
             </div>
           )}
-
-          <div>
-            <Label>Notes</Label>
-            <Input
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Optional remarks..."
-            />
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full min-w-[850px] border-collapse text-left text-[13px]">
+              <thead className="border-b border-slate-200 bg-slate-100 text-[11px] uppercase tracking-wide text-slate-600">
+                <tr>
+                  {[
+                    "Item / batch",
+                    "Path",
+                    "Quantity",
+                    "Out date",
+                    "Customer / person",
+                    "Storage charge",
+                    "Action",
+                  ].map((heading) => (
+                    <th key={heading} className="px-4 py-3 font-semibold">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {!loading &&
+                  visible.map((record) => (
+                    <tr key={record.id} className="hover:bg-slate-50/70">
+                      <td className={cell}>
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                            <Package size={17} />
+                          </span>
+                          <div>
+                            <div className="font-medium">
+                              {record.item_name}
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-500">
+                              {record.batch_code}
+                              {record.pass_no ? ` · ${record.pass_no}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={cell}>
+                        {paths.find((p) => p.key === record.outbound_path)
+                          ?.label || record.outbound_path}
+                      </td>
+                      <td className={cell}>
+                        {record.quantity_out} {record.unit}
+                      </td>
+                      <td className={cell}>
+                        {record.out_date?.slice(0, 10) || "—"}
+                      </td>
+                      <td className={cell}>
+                        {record.customer_name || record.person_name || "—"}
+                        <div className="text-xs text-slate-500">
+                          {record.lorry_no || "—"}
+                        </div>
+                      </td>
+                      <td className={cell}>
+                        {Number(record.total_storage_charge) > 0
+                          ? `Rs. ${Number(record.total_storage_charge).toFixed(2)}`
+                          : "—"}
+                      </td>
+                      <td className={cell}>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className={iconButton}
+                            title="View details"
+                            aria-label={`View ${record.batch_code}`}
+                            onClick={() => setSelected(record)}
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className={iconButton}
+                            title={
+                              record.pass_no
+                                ? "Print gate pass"
+                                : "No gate pass available"
+                            }
+                            aria-label={`Print gate pass for ${record.batch_code}`}
+                            disabled={!record.pass_no}
+                            onClick={() =>
+                              printGatePassSlip({
+                                ...record,
+                                quantity_moved: record.quantity_out,
+                                status: record.gate_status,
+                                invoice_ref: record.invoice_no,
+                                slab_amount: record.total_storage_charge,
+                                slab_days: record.days_stored,
+                              })
+                            }
+                          >
+                            <Printer size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                {loading && (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-10 text-center text-slate-500"
+                    >
+                      Loading outbound stock...
+                    </td>
+                  </tr>
+                )}
+                {!loading && visible.length === 0 && !error && (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-10 text-center text-slate-500"
+                    >
+                      No outbound records found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Processing..." : "Confirm Outbound & Issue Gate Pass"}
-          </Button>
-        </form>
-
-        {result && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <TicketCheck className="w-6 h-6 text-emerald-600 mt-0.5" />
-              <div className="text-sm text-emerald-900">
-                <div className="font-semibold">Outbound Completed</div>
-                <p className="mt-1">
-                  {result.passNo && (
-                    <>
-                      Gate Pass No: <strong>{result.passNo}</strong> •{" "}
-                    </>
-                  )}
-                  Remaining Quantity: <strong>{result.remainingQuantity}</strong>
-                  {activePath === "outside_customer_pickup" && (
-                    <>
-                      {" "}• Storage Charge: <strong>Rs. {Number(result.totalCharge).toFixed(2)}</strong> ({result.daysStored} days)
-                    </>
-                  )}
-                </p>
-              </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
+            <div className="flex items-center gap-3">
+              <span>
+                Page {currentPage} of {pages}
+              </span>
+              <span className="text-slate-300">|</span>
+              <label className="flex items-center gap-2">
+                Rows per page{" "}
+                <span className="incoming-page-size">
+                  <select
+                    value={pageSize}
+                    onChange={(event) => {
+                      setPageSize(Number(event.target.value));
+                      setPage(1);
+                    }}
+                  >
+                    {[10, 25, 50].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  <span aria-hidden="true" className="outbound-select-arrow">
+                    ⌄
+                  </span>
+                </span>
+              </label>
             </div>
-            {result.printData && (
-              <Button
+            <div className="flex items-center gap-2">
+              <button
                 type="button"
-                variant="outline"
-                onClick={() => printGatePassSlip(result.printData)}
-                className="gap-1.5 bg-white"
+                aria-label="Previous page"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+                className="rounded-md border border-slate-200 p-1.5 disabled:opacity-40"
               >
-                <Printer className="w-4 h-4" /> Print Gate Pass
-              </Button>
-            )}
+                <ChevronLeft size={15} />
+              </button>
+              <span className="rounded-md bg-slate-100 px-3 py-2">
+                {currentPage}
+              </span>
+              <button
+                type="button"
+                aria-label="Next page"
+                disabled={currentPage === pages}
+                onClick={() => setPage(currentPage + 1)}
+                className="rounded-md border border-slate-200 p-1.5 disabled:opacity-40"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </div>
-        )}
+        </section>
+        <Dialog
+          open={!!selected}
+          onOpenChange={(open) => {
+            if (!open && !updating) {
+              setSelected(null);
+              setActionError("");
+            }
+          }}
+        >
+          <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto border-slate-200 bg-white text-slate-800">
+            <DialogHeader>
+              <DialogTitle>Outbound details</DialogTitle>
+              <DialogDescription>
+                Stock and gate pass information.
+              </DialogDescription>
+            </DialogHeader>
+            {selected && (
+              <>
+                <dl className="text-sm">
+                  {[
+                    ["Batch", selected.batch_code],
+                    ["Item", selected.item_name],
+                    [
+                      "Path",
+                      paths.find((p) => p.key === selected.outbound_path)
+                        ?.label,
+                    ],
+                    ["Quantity", `${selected.quantity_out} ${selected.unit}`],
+                    ["Out date", selected.out_date?.slice(0, 10)],
+                    ["Customer", selected.customer_name],
+                    ["Invoice", selected.invoice_no],
+                    ["Gate pass", selected.pass_no],
+                    ["Gate status", selected.gate_status],
+                    ["Lorry", selected.lorry_no],
+                    ["Person", selected.person_name],
+                    [
+                      "Storage charge",
+                      `Rs. ${Number(selected.total_storage_charge || 0).toFixed(2)}`,
+                    ],
+                    ["Payment status", selected.payment_status],
+                    ["Notes", selected.notes],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="flex gap-3 border-b border-slate-200 py-2"
+                    >
+                      <dt className="w-2/5 text-slate-500">{label}</dt>
+                      <dd className="flex-1 font-medium">{value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {actionError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {actionError}
+                  </p>
+                )}
+                {selected.gate_status === "active" &&
+                  hasPermission(user, "warehouse.gate_passes") && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updatePass("verify")}
+                        className="rounded-md border border-slate-300 px-3 py-2 text-xs hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        Verify pass
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updatePass("cancel")}
+                        className="rounded-md border border-red-200 px-3 py-2 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Cancel pass
+                      </button>
+                    </div>
+                  )}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </WarehouseLayout>
   );
