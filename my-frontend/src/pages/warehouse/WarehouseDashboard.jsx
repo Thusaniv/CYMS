@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
 import api from "../../api/axios";
@@ -14,7 +14,8 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BarChart3,
-  Snowflake,
+  Home,
+  ChevronRight,
   TrendingUp,
   Clock,
 } from "lucide-react";
@@ -46,14 +47,15 @@ const pathMeta = {
   },
 };
 
-const PIE_COLORS = ["#3b82f6", "#06b6d4", "#f59e0b"];
+const PIE_COLORS = ["#7c3aed", "#a78bfa", "#334155"];
 
 export default function WarehouseDashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    api.get("/warehouse/dashboard").then((res) => setStats(res.data)).catch(console.error);
+    api.get("/warehouse/dashboard").then((res) => setStats(res.data)).catch(() => setLoadError(true));
   }, []);
 
   const cards = [
@@ -91,7 +93,7 @@ export default function WarehouseDashboard() {
       icon: TicketCheck,
       gradient: "from-emerald-500 to-green-600",
       cardStyle: "bg-gradient-to-br from-white to-emerald-50/80 border-emerald-200/70 hover:border-emerald-300 hover:shadow-emerald-500/10",
-      to: "/warehouse/gate-passes",
+      to: null,
     },
     {
       title: "Outside Revenue",
@@ -123,60 +125,36 @@ export default function WarehouseDashboard() {
 
   return (
     <WarehouseLayout>
-      <div className="space-y-4 max-w-full">
+      <div className="warehouse-dashboard space-y-4 mx-auto max-w-7xl">
         {/* Compact Hero Header */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950 px-5 py-4 text-white shadow-md">
-          <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-cyan-500/20 blur-2xl" />
-
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-md shrink-0">
-                <Snowflake className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg sm:text-xl font-bold tracking-tight">
-                    Cooling Warehouse Dashboard
-                  </h1>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Live
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300">
-                  Cold storage stock, 3 outbound paths, gate passes &amp; slab billing.
-                </p>
-              </div>
+        <div className="incoming-header">
+          <div className="incoming-header-row">
+            <div>
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb"><Link to="/launcher" aria-label="System launcher"><Home size={16} /></Link><ChevronRight size={14} /><span>Dashboard</span></nav>
+              <h1>Cooling Warehouse Dashboard</h1>
+              <p>Overview of cooling stock, outbound activity and storage charges.</p>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => navigate("/warehouse/in")}
-                className="h-8 text-xs rounded-lg gap-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white border-0"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5" /> Cooling IN
               </Button>
               <Button
                 size="sm"
                 onClick={() => navigate("/warehouse/outbound")}
-                className="h-8 text-xs rounded-lg gap-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white border-0"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
               >
                 <ArrowUpFromLine className="w-3.5 h-3.5" /> Outbound
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => navigate("/warehouse/gate-passes")}
-                className="h-8 text-xs rounded-lg gap-1.5 bg-white/10 border-white/15 text-white hover:bg-white/20"
-              >
-                <TicketCheck className="w-3.5 h-3.5" /> Gate Passes
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
                 onClick={() => navigate("/warehouse/reports")}
-                className="h-8 text-xs rounded-lg gap-1.5 bg-white/10 border-white/15 text-white hover:bg-white/20"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
               >
                 <BarChart3 className="w-3.5 h-3.5" /> Reports
               </Button>
@@ -184,6 +162,9 @@ export default function WarehouseDashboard() {
           </div>
         </div>
 
+        {loadError && <p role="alert" className="text-sm text-red-600">Could not load dashboard data. Please refresh the page.</p>}
+        {!stats && !loadError && <p className="text-sm text-slate-500">Loading dashboard...</p>}
+        {stats && <>
         {/* Compact KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {cards.map((c, idx) => (
@@ -194,8 +175,9 @@ export default function WarehouseDashboard() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, delay: idx * 0.04 }}
               whileHover={{ y: -2 }}
-              onClick={() => navigate(c.to)}
-              className={`group text-left rounded-xl px-4 py-3.5 border shadow-sm hover:shadow-lg transition-all flex items-center justify-between gap-3 ${c.cardStyle}`}
+              onClick={() => c.to && navigate(c.to)}
+              aria-disabled={!c.to}
+              className={`dashboard-stat dashboard-stat-${idx + 1} group text-left rounded-xl px-4 py-3.5 border shadow-sm transition-all flex items-center justify-between gap-3`}
             >
               <div className="min-w-0">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -208,7 +190,7 @@ export default function WarehouseDashboard() {
               </div>
 
               <div
-                className={`w-10 h-10 rounded-xl bg-gradient-to-br ${c.gradient} text-white flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 transition-transform`}
+                className="dashboard-stat-icon w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
               >
                 <c.icon className="w-5 h-5" />
               </div>
@@ -220,11 +202,10 @@ export default function WarehouseDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Smooth Area Chart */}
           <div className="relative overflow-hidden lg:col-span-2 bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-500 to-blue-600" />
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-cyan-600" />
+                  <TrendingUp className="w-4 h-4 text-violet-600" />
                   7-Day Cooling Flow
                 </h2>
                 <p className="text-[11px] text-slate-500">
@@ -233,10 +214,10 @@ export default function WarehouseDashboard() {
               </div>
               <div className="flex items-center gap-3 text-[11px] font-medium">
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-cyan-500" /> IN
+                  <span className="w-2 h-2 rounded-full bg-violet-600" /> IN
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" /> OUT
+                  <span className="w-2 h-2 rounded-full bg-slate-600" /> OUT
                 </span>
               </div>
             </div>
@@ -246,12 +227,12 @@ export default function WarehouseDashboard() {
                 <AreaChart data={stats?.weeklyMovement || []}>
                   <defs>
                     <linearGradient id="inGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="outGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#475569" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#475569" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -269,7 +250,7 @@ export default function WarehouseDashboard() {
                     type="monotone"
                     dataKey="in"
                     name="Cooling IN"
-                    stroke="#06b6d4"
+                    stroke="#7c3aed"
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#inGrad)"
@@ -278,7 +259,7 @@ export default function WarehouseDashboard() {
                     type="monotone"
                     dataKey="out"
                     name="Outbound"
-                    stroke="#2563eb"
+                    stroke="#475569"
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#outGrad)"
@@ -290,7 +271,6 @@ export default function WarehouseDashboard() {
 
           {/* Donut Chart: Outbound Paths */}
           <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-cyan-500 to-amber-500" />
             <div>
               <h2 className="text-sm font-bold text-slate-900">Outbound Mix</h2>
               <p className="text-[11px] text-slate-500">Breakdown across 3 paths</p>
@@ -388,7 +368,7 @@ export default function WarehouseDashboard() {
               <Clock className="w-4 h-4 text-slate-500" />
               Recent Outbound Activity
             </h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate("/warehouse/reports")} className="h-7 text-xs text-cyan-600">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/warehouse/reports")} className="h-7 text-xs text-violet-600">
               View All →
             </Button>
           </div>
@@ -445,6 +425,7 @@ export default function WarehouseDashboard() {
             </table>
           </div>
         </div>
+        </>}
       </div>
     </WarehouseLayout>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
 import api from "../../api/axios";
@@ -12,7 +13,8 @@ import { printWarehouseReport } from "../../lib/printWarehouseReport";
 import {
   Download,
   Filter,
-  BarChart3,
+  Home,
+  ChevronRight,
   CheckCircle2,
   Printer,
   Search,
@@ -277,43 +279,37 @@ export default function WarehouseReports() {
 
   return (
     <WarehouseLayout>
-      <div className="flex flex-col gap-3 lg:h-[calc(100vh-4rem)]">
+      <div className="warehouse-reports mx-auto max-w-7xl flex flex-col gap-3">
         {/* Compact Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-950 text-white rounded-xl px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-md shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="p-2 rounded-lg bg-cyan-500/20 text-cyan-300">
-              <BarChart3 className="w-5 h-5" />
-            </span>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight leading-tight">
-                Cooling Warehouse Reports
-              </h1>
-              <p className="text-xs text-slate-300">
-                Operational, financial, aging, and customer reports — Excel &amp; Print/PDF.
-              </p>
-            </div>
+        <div className="incoming-header">
+          <div className="incoming-header-row">
+          <div>
+            <nav aria-label="Breadcrumb" className="incoming-breadcrumb"><Link to="/warehouse/dashboard" aria-label="Warehouse dashboard"><Home size={16} /></Link><ChevronRight size={14} /><span>Reports</span></nav>
+            <h1>Cooling Warehouse Reports</h1>
+            <p>View operational, financial and customer reports.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
               onClick={handlePrintPdf}
-              className="gap-1.5 bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 text-xs"
+              className="warehouse-report-action gap-1.5 h-8 text-xs"
             >
               <Printer className="w-3.5 h-3.5" /> Print / PDF
             </Button>
             <Button
               size="sm"
               onClick={handleExportExcel}
-              className="gap-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white border-0 shadow-sm h-8 text-xs"
+              className="warehouse-report-action gap-1.5 h-8 text-xs"
             >
               <Download className="w-3.5 h-3.5" /> Export Excel
             </Button>
           </div>
+          </div>
         </div>
 
         {/* Compact Quick Date Presets + Search + Filters */}
-        <div className="bg-card border rounded-xl p-3.5 space-y-2.5 shadow-sm shrink-0">
+        <div className="warehouse-report-filters bg-card border rounded-xl p-3.5 space-y-2.5 shadow-sm shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-muted-foreground mr-1">Range:</span>
@@ -331,8 +327,8 @@ export default function WarehouseReports() {
                   onClick={() => applyPreset(p.key)}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
                     preset === p.key
-                      ? "bg-cyan-600 text-white shadow-sm"
-                      : "bg-muted hover:bg-muted/80 text-foreground"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "bg-white border border-slate-200 hover:bg-slate-50 text-foreground"
                   }`}
                 >
                   {p.label}
@@ -419,7 +415,7 @@ export default function WarehouseReports() {
         </div>
 
         {/* Report Tabs */}
-        <div className="flex flex-wrap gap-1.5 shrink-0">
+        <div className="warehouse-report-tabs flex flex-wrap gap-1.5 shrink-0">
           {[
             { id: "outbound", label: `Outbound (3 Paths) (${outboundLogs.length})`, icon: ArrowUpFromLine },
             { id: "inbound", label: `Cooling IN (${inboundItems.length})`, icon: Boxes },
@@ -432,7 +428,8 @@ export default function WarehouseReports() {
               size="sm"
               variant={tab === t.id ? "default" : "outline"}
               onClick={() => setTab(t.id)}
-              className="gap-1.5 h-8 text-xs"
+              aria-pressed={tab === t.id}
+              className={`gap-1.5 h-8 text-xs ${tab === t.id ? "report-tab-active" : ""}`}
             >
               <t.icon className="w-3.5 h-3.5" />
               {t.label}
@@ -580,7 +577,7 @@ export default function WarehouseReports() {
                         {i.remaining_quantity} / {i.quantity} {i.unit}
                       </td>
                       <td className="py-3 px-4">
-                        <Badge variant={i.status === "out" ? "outline" : "default"}>{i.status}</Badge>
+                        <span className={`warehouse-report-status ${i.status === "out" ? "warehouse-report-status-complete" : ""}`}>{i.status === "in_store" ? "In Cooling" : i.status === "partial_out" ? "Partial Out" : i.status === "out" ? "Completed Out" : i.status}</span>
                       </td>
                     </tr>
                   ))}

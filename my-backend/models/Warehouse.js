@@ -269,6 +269,24 @@ class Warehouse {
     return rows[0] || null;
   }
 
+  static async getIncoming() {
+    const [rows] = await db.query(
+      `SELECT i.id, i.batch_code, i.item_name, i.quantity, i.unit, DATE_FORMAT(i.in_date, '%Y-%m-%d') AS in_date,
+              i.owner_type, i.lorry_no, i.driver_name, c.name AS customer_name,
+              c.phone AS customer_phone, gp.id AS gate_pass_id, gp.pass_no,
+              gp.pass_type, gp.status AS gate_status, gp.person_name,
+              gp.quantity_moved, gp.issued_at
+       FROM warehouse_items i
+       LEFT JOIN warehouse_customers c ON c.id = i.customer_id
+       LEFT JOIN warehouse_gate_passes gp ON gp.id = (
+         SELECT MAX(entry.id) FROM warehouse_gate_passes entry
+         WHERE entry.item_id = i.id AND entry.pass_type = 'in'
+       )
+       ORDER BY i.created_at DESC, i.id DESC`
+    );
+    return rows;
+  }
+
   static async createItem(data) {
     const batchCode = await NumberSeries.generateNext("warehouse_batch", data.batch_code);
     const tokenNo =
@@ -490,8 +508,8 @@ class Warehouse {
 
   static async getOutboundLogs() {
     const [rows] = await db.query(
-      `SELECT o.*, i.batch_code, i.item_name, i.unit, i.owner_type,
-              c.name AS customer_name, gp.pass_no, gp.lorry_no, gp.person_name
+      `SELECT o.*, DATE_FORMAT(o.out_date, '%Y-%m-%d') AS out_date, i.batch_code, i.item_name, i.unit, i.owner_type,
+              c.name AS customer_name, c.phone AS customer_phone, gp.pass_no, gp.pass_type, gp.status AS gate_status, gp.issued_at, gp.lorry_no, gp.person_name, gp.person_id_no
        FROM warehouse_outbound_logs o
        JOIN warehouse_items i ON o.item_id = i.id
        LEFT JOIN warehouse_customers c ON i.customer_id = c.id
