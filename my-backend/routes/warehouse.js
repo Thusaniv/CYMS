@@ -46,6 +46,7 @@ router.get(
   warehouseController.getItems
 );
 router.post("/items", requirePermission("warehouse.in"), warehouseController.createItem);
+router.get("/incoming", requirePermission("warehouse.in"), warehouseController.getIncoming);
 router.put("/items/:id", requirePermission("warehouse.inventory"), warehouseController.updateItem);
 router.delete("/items/:id", requirePermission("warehouse.inventory"), warehouseController.deleteItem);
 

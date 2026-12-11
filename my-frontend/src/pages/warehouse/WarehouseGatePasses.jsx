@@ -71,7 +71,7 @@ export default function WarehouseGatePasses() {
                 </tr>
               </thead>
               <tbody className="[&_td]:border [&_td]:border-slate-200">
-                {passes.map((p) => (
+                {passes.filter((p) => p.pass_type !== "in").map((p) => (
                   <tr key={p.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
                     <td className="py-3 px-4 font-semibold">{p.pass_no}</td>
                     <td className="py-3 px-4">{typeLabels[p.pass_type] || p.pass_type}</td>
@@ -133,10 +133,10 @@ export default function WarehouseGatePasses() {
                     </td>
                   </tr>
                 ))}
-                {passes.length === 0 && (
+                {!passes.some((p) => p.pass_type !== "in") && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                      No gate passes or tokens generated yet.
+                      No outbound gate passes generated yet.
                     </td>
                   </tr>
                 )}

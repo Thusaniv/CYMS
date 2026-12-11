@@ -1,0 +1,743 @@
+import { useEffect, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog";
+import api from "../../api/axios";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { useToast } from "../../hooks/use-toast";
+import {
+  Store,
+  Users,
+  TicketCheck,
+  UserPlus,
+  PackagePlus,
+  X,
+  Printer,
+} from "lucide-react";
+import { printGatePassSlip } from "../../lib/printGatePass";
+
+export default function CoolingStoreInModal({ onCreated }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [itemMaster, setItemMaster] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [createdResult, setCreatedResult] = useState(null);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [newCustomer, setNewCustomer] = useState({
+    name: "",
+    company_name: "",
+    phone: "",
+    address: "",
+  });
+  const [showNewItem, setShowNewItem] = useState(false);
+  const [savingItem, setSavingItem] = useState(false);
+  const [newMasterItem, setNewMasterItem] = useState({
+    item_code: "",
+    item_name: "",
+    category: "",
+    default_unit: "boxes",
+    default_temp: "-18°C",
+  });
+
+  const [form, setForm] = useState({
+    owner_type: "internal",
+    customer_id: "",
+    item_master_id: "",
+    item_name: "",
+    category: "",
+    quantity: "",
+    unit: "boxes",
+    storage_temp: "-18°C",
+    storage_location: "",
+    in_date: new Date().toISOString().slice(0, 10),
+    expected_out_date: "",
+    lorry_no: "",
+    driver_name: "",
+    notes: "",
+  });
+
+  const loadCustomers = () => {
+    api
+      .get("/warehouse/customers")
+      .then((res) => setCustomers(res.data))
+      .catch(console.error);
+  };
+
+  useEffect(() => {
+    loadCustomers();
+    api
+      .get("/warehouse/item-master")
+      .then((res) => setItemMaster(res.data))
+      .catch(console.error);
+  }, []);
+
+  const handleQuickCreateCustomer = async () => {
+    if (!newCustomer.name.trim()) {
+      toast({
+        title: "Name required",
+        description: "Enter customer name",
+        variant: "destructive",
+      });
+      return;
+    }
+    setSavingCustomer(true);
+    try {
+      const res = await api.post("/warehouse/customers", newCustomer);
+      const createdId = String(res.data.id);
+      const listRes = await api.get("/warehouse/customers");
+      setCustomers(listRes.data);
+      setForm((prev) => ({ ...prev, customer_id: createdId }));
+      setNewCustomer({ name: "", company_name: "", phone: "", address: "" });
+      setShowNewCustomer(false);
+      toast({
+        title: "Customer Added",
+        description: "New outside customer created and selected",
+      });
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: err.response?.data?.message || "Failed to create customer",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
+
+  const handleQuickCreateItem = async () => {
+    if (!newMasterItem.item_name.trim()) {
+      toast({
+        title: "Item name required",
+        description: "Enter item name",
+        variant: "destructive",
+      });
+      return;
+    }
+    setSavingItem(true);
+    try {
+      const res = await api.post("/warehouse/item-master", newMasterItem);
+      const createdId = String(res.data.id);
+      const listRes = await api.get("/warehouse/item-master");
+      setItemMaster(listRes.data);
+      setForm((prev) => ({
+        ...prev,
+        item_master_id: createdId,
+        item_name: newMasterItem.item_name,
+        category: newMasterItem.category || "",
+        unit: newMasterItem.default_unit || "boxes",
+        storage_temp: newMasterItem.default_temp || "-18°C",
+      }));
+      setNewMasterItem({
+        item_code: "",
+        item_name: "",
+        category: "",
+        default_unit: "boxes",
+        default_temp: "-18°C",
+      });
+      setShowNewItem(false);
+      toast({
+        title: "Item Added",
+        description: "Saved to Item Master and selected",
+      });
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: err.response?.data?.message || "Failed to create item",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setCreatedResult(null);
+    try {
+      const submittedForm = { ...form };
+      const res = await api.post("/warehouse/items", form);
+      const selectedCust = customers.find(
+        (c) => String(c.id) === String(submittedForm.customer_id),
+      );
+      setCreatedResult({
+        ...res.data,
+        printData: res.data.gatePass
+          ? {
+              pass_no: res.data.gatePass.pass_no,
+              pass_type: "in",
+              batch_code: res.data.batch_code,
+              item_name: submittedForm.item_name,
+              quantity_moved: submittedForm.quantity,
+              unit: submittedForm.unit,
+              customer_name: selectedCust?.name || null,
+              customer_phone: selectedCust?.phone || null,
+              lorry_no: submittedForm.lorry_no,
+              person_name: submittedForm.driver_name || "Driver / Customer",
+              status: "active",
+            }
+          : null,
+      });
+      toast({
+        title: "Stored in Cooling Warehouse",
+        description: `Batch ${res.data.batch_code} created${res.data.token_no ? ` • Token: ${res.data.token_no}` : ""}`,
+      });
+      setForm({
+        ...form,
+        item_name: "",
+        category: "",
+        quantity: "",
+        storage_location: "",
+        lorry_no: "",
+        driver_name: "",
+        notes: "",
+      });
+      setOpen(false);
+      onCreated?.();
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: err.response?.data?.message || "Failed to store item",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!submitting) setOpen(nextOpen);
+        }}
+      >
+        <DialogTrigger asChild>
+          <Button className="incoming-register-button gap-2">
+            <PackagePlus className="h-4 w-4" /> Register Cooling Store IN
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="cooling-in-modal max-h-[90dvh] max-w-4xl gap-0 overflow-y-auto rounded-xl border-[#e1e4e8] bg-white p-0 text-[#1f2937]">
+          <DialogHeader className="cooling-form-header">
+            <DialogTitle className="text- font-semibold text-[#1f2937]">
+              Register Cooling Store IN
+            </DialogTitle>
+            <DialogDescription className="pt5xl-1 text-[13px] text-[#6b7280]">
+              Add own store stock or outside customer goods. A batch and cooling
+              token are generated automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="cooling-form-layout">
+            {/* Left Comeka siz lumn: Owner & Item Details */}
+            <div className="cooling-form-card space-y-4">
+              <h2 className="text-[13px] font-semibold text-[#374151] border-b border-[#e5e7eb] pb-3">
+                Owner &amp; item information
+              </h2>
+
+              {/* Owner Type Toggle */}
+              <div>
+                <Label className="mb-2 block text-xs font-semibold">
+                  Stock Owner Type
+                </Label>
+                <div className="cooling-owner-options">
+                  <button
+                    type="button"
+                    aria-pressed={form.owner_type === "internal"}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        owner_type: "internal",
+                        customer_id: "",
+                      })
+                    }
+                    className="cooling-owner-option"
+                  >
+                    <Store className="w-5 h-5 text-violet-600 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="font-semibold text-[13px]">
+                        Own Store Stock
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        For Path 1 &amp; Path 2 (no slab billing)
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={form.owner_type === "outside"}
+                    onClick={() => setForm({ ...form, owner_type: "outside" })}
+                    className="cooling-owner-option"
+                  >
+                    <Users className="w-5 h-5 text-violet-600 mt-0.5 shrink-0" />
+                    <div>
+                      <div className="font-semibold text-[13px]">
+                        Outside Customer
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Issues Token • Slab pricing on pickup
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {form.owner_type === "outside" && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">
+                      Outside Customer *
+                    </Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowNewCustomer((v) => !v)}
+                      className="h-7 gap-1 text-xs"
+                    >
+                      {showNewCustomer ? (
+                        <>
+                          <X className="w-3.5 h-3.5" /> Close
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-3.5 h-3.5" /> New Customer
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <select
+                    required
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    value={form.customer_id}
+                    onChange={(e) =>
+                      setForm({ ...form, customer_id: e.target.value })
+                    }
+                  >
+                    <option value="">Select outside customer...</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.company_name ? `(${c.company_name})` : ""}{" "}
+                        {c.phone ? `- ${c.phone}` : ""}
+                      </option>
+                    ))}
+                  </select>
+
+                  {showNewCustomer && (
+                    <div className="p-3.5 border rounded-xl bg-violet-500/10 border-violet-500/30 space-y-2.5">
+                      <div className="text-xs font-semibold text-violet-800">
+                        Quick Add Outside Customer
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <Input
+                          className="h-8 text-xs bg-white"
+                          placeholder="Customer Name *"
+                          value={newCustomer.name}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              name: e.target.value,
+                            })
+                          }
+                        />
+                        <Input
+                          className="h-8 text-xs bg-white"
+                          placeholder="Company / Shop"
+                          value={newCustomer.company_name}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              company_name: e.target.value,
+                            })
+                          }
+                        />
+                        <Input
+                          className="h-8 text-xs bg-white"
+                          placeholder="Phone"
+                          value={newCustomer.phone}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              phone: e.target.value,
+                            })
+                          }
+                        />
+                        <Input
+                          className="h-8 text-xs bg-white"
+                          placeholder="Address"
+                          value={newCustomer.address}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              address: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={savingCustomer}
+                          onClick={handleQuickCreateCustomer}
+                          className="h-7 text-xs"
+                        >
+                          {savingCustomer
+                            ? "Saving..."
+                            : "Save & Select Customer"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold">
+                    Select from Item Master (Optional)
+                  </Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowNewItem((v) => !v)}
+                    className="h-7 gap-1 text-xs"
+                  >
+                    {showNewItem ? (
+                      <>
+                        <X className="w-3.5 h-3.5" /> Close
+                      </>
+                    ) : (
+                      <>
+                        <PackagePlus className="w-3.5 h-3.5" /> New Item
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <select
+                  className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  value={form.item_master_id}
+                  onChange={(e) => {
+                    const selected = itemMaster.find(
+                      (m) => String(m.id) === e.target.value,
+                    );
+                    if (selected) {
+                      setForm({
+                        ...form,
+                        item_master_id: String(selected.id),
+                        item_name: selected.item_name,
+                        category: selected.category || "",
+                        unit: selected.default_unit || "boxes",
+                        storage_temp: selected.default_temp || "-18°C",
+                      });
+                    } else {
+                      setForm({ ...form, item_master_id: "" });
+                    }
+                  }}
+                >
+                  <option value="">-- Custom / Type Manually --</option>
+                  {itemMaster.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.item_code} — {m.item_name}{" "}
+                      {m.category ? `(${m.category})` : ""}
+                    </option>
+                  ))}
+                </select>
+
+                {showNewItem && (
+                  <div className="p-3.5 border rounded-xl bg-violet-500/10 border-violet-500/30 space-y-2.5">
+                    <div className="text-xs font-semibold text-violet-800">
+                      Quick Add to Item Master
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <Input
+                        className="h-8 text-xs bg-white"
+                        placeholder="Code (auto)"
+                        value={newMasterItem.item_code}
+                        onChange={(e) =>
+                          setNewMasterItem({
+                            ...newMasterItem,
+                            item_code: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        className="h-8 text-xs bg-white"
+                        placeholder="Item Name *"
+                        value={newMasterItem.item_name}
+                        onChange={(e) =>
+                          setNewMasterItem({
+                            ...newMasterItem,
+                            item_name: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        className="h-8 text-xs bg-white"
+                        placeholder="Category"
+                        value={newMasterItem.category}
+                        onChange={(e) =>
+                          setNewMasterItem({
+                            ...newMasterItem,
+                            category: e.target.value,
+                          })
+                        }
+                      />
+                      <select
+                        className="w-full h-8 rounded-md border border-input bg-white px-2 text-xs"
+                        value={newMasterItem.default_unit}
+                        onChange={(e) =>
+                          setNewMasterItem({
+                            ...newMasterItem,
+                            default_unit: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="boxes">Boxes</option>
+                        <option value="kg">Kg</option>
+                        <option value="pallets">Pallets</option>
+                        <option value="bags">Bags</option>
+                        <option value="crates">Crates</option>
+                      </select>
+                      <Input
+                        className="h-8 text-xs bg-white"
+                        placeholder="Temp (-18°C)"
+                        value={newMasterItem.default_temp}
+                        onChange={(e) =>
+                          setNewMasterItem({
+                            ...newMasterItem,
+                            default_temp: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingItem}
+                        onClick={handleQuickCreateItem}
+                        className="h-7 text-xs"
+                      >
+                        {savingItem ? "Saving..." : "Save & Select Item"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs font-semibold">Item Name *</Label>
+                  <Input
+                    required
+                    className="h-9 mt-1"
+                    value={form.item_name}
+                    onChange={(e) =>
+                      setForm({ ...form, item_name: e.target.value })
+                    }
+                    placeholder="e.g. Frozen Fish / Dairy"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">Category</Label>
+                  <Input
+                    className="h-9 mt-1"
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value })
+                    }
+                    placeholder="e.g. Seafood, Produce"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <Label className="text-xs font-semibold">Quantity *</Label>
+                  <Input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    className="h-9 mt-1"
+                    value={form.quantity}
+                    onChange={(e) =>
+                      setForm({ ...form, quantity: e.target.value })
+                    }
+                    placeholder="e.g. 50"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">Unit</Label>
+                  <select
+                    className="w-full h-9 mt-1 rounded-md border border-input bg-background px-3 text-sm"
+                    value={form.unit}
+                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                  >
+                    <option value="boxes">Boxes</option>
+                    <option value="kg">Kg</option>
+                    <option value="pallets">Pallets</option>
+                    <option value="bags">Bags</option>
+                    <option value="crates">Crates</option>
+                  </select>
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">Cooling Temp</Label>
+                  <Input
+                    className="h-9 mt-1"
+                    value={form.storage_temp}
+                    onChange={(e) =>
+                      setForm({ ...form, storage_temp: e.target.value })
+                    }
+                    placeholder="-18°C"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Schedule, Location, Gate Pass & Submit */}
+            <div className="cooling-form-card space-y-4">
+              <h2 className="text-[13px] font-semibold text-[#374151] border-b border-[#e5e7eb] pb-3">
+                Storage &amp; transport
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs font-semibold">IN Date *</Label>
+                  <Input
+                    required
+                    type="date"
+                    className="h-9 mt-1"
+                    value={form.in_date}
+                    onChange={(e) =>
+                      setForm({ ...form, in_date: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">
+                    Expected Finish Date
+                  </Label>
+                  <Input
+                    type="date"
+                    className="h-9 mt-1"
+                    value={form.expected_out_date}
+                    onChange={(e) =>
+                      setForm({ ...form, expected_out_date: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs font-semibold">
+                  Room / Rack Location
+                </Label>
+                <Input
+                  className="h-9 mt-1"
+                  value={form.storage_location}
+                  onChange={(e) =>
+                    setForm({ ...form, storage_location: e.target.value })
+                  }
+                  placeholder="e.g. Room A - Rack 3"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs font-semibold">
+                    Lorry / Vehicle No
+                  </Label>
+                  <Input
+                    className="h-9 mt-1"
+                    value={form.lorry_no}
+                    onChange={(e) =>
+                      setForm({ ...form, lorry_no: e.target.value })
+                    }
+                    placeholder="e.g. WP-LH-4521"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">
+                    Driver / Person Name
+                  </Label>
+                  <Input
+                    className="h-9 mt-1"
+                    value={form.driver_name}
+                    onChange={(e) =>
+                      setForm({ ...form, driver_name: e.target.value })
+                    }
+                    placeholder="Person bringing items"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-xs font-semibold">Notes</Label>
+                <Input
+                  className="h-9 mt-1"
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Optional cooling instructions..."
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="cooling-form-submit w-full h-10 text-[13px] font-semibold text-white shadow-sm"
+              >
+                {submitting ? "Saving..." : "Register Cooling Store IN"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {createdResult && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <TicketCheck className="w-6 h-6 text-emerald-600 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-emerald-900">
+                Item Registered Successfully
+              </h3>
+              <p className="text-sm text-emerald-800 mt-1">
+                Batch Code: <strong>{createdResult.batch_code}</strong>
+                {createdResult.token_no && (
+                  <>
+                    {" "}
+                    • Cooling Token / Gate Pass:{" "}
+                    <strong>{createdResult.token_no}</strong>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          {createdResult.printData && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => printGatePassSlip(createdResult.printData)}
+              className="gap-1.5 bg-white"
+            >
+              <Printer className="w-4 h-4" /> Print Token
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -23,7 +23,6 @@ import WarehouseDashboard from "./pages/warehouse/WarehouseDashboard";
 import WarehouseIn from "./pages/warehouse/WarehouseIn";
 import WarehouseInventory from "./pages/warehouse/WarehouseInventory";
 import WarehouseOutbound from "./pages/warehouse/WarehouseOutbound";
-import WarehouseGatePasses from "./pages/warehouse/WarehouseGatePasses";
 import WarehouseCustomers from "./pages/warehouse/WarehouseCustomers";
 import WarehouseSlabs from "./pages/warehouse/WarehouseSlabs";
 import WarehouseItemMaster from "./pages/warehouse/WarehouseItemMaster";
@@ -106,7 +105,7 @@ function App() {
             <Route path="/warehouse/in" element={<PrivateRoute permission="warehouse.in"><WarehouseIn /></PrivateRoute>} />
             <Route path="/warehouse/inventory" element={<PrivateRoute permission="warehouse.inventory"><WarehouseInventory /></PrivateRoute>} />
             <Route path="/warehouse/outbound" element={<PrivateRoute permission="warehouse.outbound"><WarehouseOutbound /></PrivateRoute>} />
-            <Route path="/warehouse/gate-passes" element={<PrivateRoute permission="warehouse.gate_passes"><WarehouseGatePasses /></PrivateRoute>} />
+            <Route path="/warehouse/gate-passes" element={<Navigate to="/warehouse/outbound" replace />} />
             <Route path="/warehouse/customers" element={<PrivateRoute permission="warehouse.customers"><WarehouseCustomers /></PrivateRoute>} />
             <Route path="/warehouse/reports" element={<PrivateRoute permission="warehouse.reports"><WarehouseReports /></PrivateRoute>} />
             <Route path="/warehouse/slabs" element={<PrivateRoute permission="warehouse.slabs"><WarehouseSlabs /></PrivateRoute>} />
