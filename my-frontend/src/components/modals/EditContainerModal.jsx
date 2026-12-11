@@ -54,9 +54,6 @@ const EditContainerModal = ({ open, onOpenChange, container, onUpdate }) => {
                 status: formData.status,
                 vehicleNo: formData.vehicleNo,
                 cargo: formData.cargo,
-                // Preserve other fields
-                customer_id: container.rawRequest?.customer_id,
-                receiveDate: container.rawRequest?.receive_date
             };
 
             await api.put(`/containers/${container.id}`, payload, {
@@ -84,7 +81,7 @@ const EditContainerModal = ({ open, onOpenChange, container, onUpdate }) => {
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }} className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>Edit Container</DialogTitle>
                 </DialogHeader>

@@ -9,7 +9,6 @@ import { hasPermission } from "./lib/permissions";
 import Index from "./pages/Index";
 import ContainerIn from "./pages/ContainerIn";
 import ContainerOut from "./pages/ContainerOut";
-import ContainerList from "./pages/ContainerList";
 import Invoices from "./pages/Invoices";
 import Plugging from "./pages/Plugging";
 import Customers from "./pages/Customers";
@@ -75,7 +74,6 @@ function App() {
             <Route path="/dashboard" element={<PrivateRoute permission="cyms.dashboard"><Index /></PrivateRoute>} />
             <Route path="/container-in" element={<PrivateRoute permission="cyms.container_in"><ContainerIn /></PrivateRoute>} />
             <Route path="/container-out" element={<PrivateRoute permission="cyms.container_out"><ContainerOut /></PrivateRoute>} />
-            <Route path="/containers" element={<PrivateRoute permission="cyms.containers"><ContainerList /></PrivateRoute>} />
             <Route path="/invoices" element={<PrivateRoute permission="cyms.invoices"><Invoices /></PrivateRoute>} />
             <Route path="/plugging" element={<PrivateRoute permission="cyms.plugging"><Plugging /></PrivateRoute>} />
             <Route path="/customers" element={<PrivateRoute permission="cyms.customers"><Customers /></PrivateRoute>} />

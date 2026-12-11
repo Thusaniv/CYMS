@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   ArrowDownToLine,
   ArrowUpFromLine,
-  List,
   FileText,
   Plug,
   Users,
@@ -30,12 +29,6 @@ const navItems = [
     url: "/container-out",
     icon: ArrowUpFromLine,
     permission: "cyms.container_out",
-  },
-  {
-    title: "Container List",
-    url: "/containers",
-    icon: List,
-    permission: "cyms.containers",
   },
   {
     title: "Invoices",
@@ -77,6 +70,7 @@ export function Sidebar(props) {
       title="Container Yard"
       subtitle="Management System"
       icon={Container}
+      theme="cyms"
     />
   );
 }

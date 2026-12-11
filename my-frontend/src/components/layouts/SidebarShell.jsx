@@ -7,7 +7,7 @@ import { useAuth, getAvailableSystems } from "../../hooks/useAuth";
 import { hasPermission } from "../../lib/permissions";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
-export function SidebarShell({ collapsed, onToggle, mobileOpen, setMobileOpen, navItems, title, subtitle, icon: Icon }) {
+export function SidebarShell({ collapsed, onToggle, mobileOpen, setMobileOpen, navItems, title, subtitle, icon: Icon, theme }) {
   const [search, setSearch] = useState("");
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -17,9 +17,9 @@ export function SidebarShell({ collapsed, onToggle, mobileOpen, setMobileOpen, n
   const items = navItems.filter((item) => hasPermission(user, item.permission) && item.title.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <aside className={cn("app-sidebar fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 lg:translate-x-0", mobileOpen ? "translate-x-0" : "-translate-x-full", collapsed ? "lg:w-16" : "lg:w-64")}>
+    <aside className={cn("app-sidebar fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300 lg:translate-x-0", theme === "cyms" && "cyms-sidebar", mobileOpen ? "translate-x-0" : "-translate-x-full", collapsed ? "lg:w-16" : "lg:w-64")}>
       <div className={cn("flex h-[72px] shrink-0 items-center gap-3 px-5", !expanded && "justify-center px-0")}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-white"><Icon size={20} /></div>
+        <div className="sidebar-brand-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-white"><Icon size={20} /></div>
         {expanded && <div className="min-w-0"><h1 className="truncate text-sm font-semibold text-white">{title}</h1><p className="truncate text-xs text-sidebar-foreground/50">{subtitle}</p></div>}
       </div>
 

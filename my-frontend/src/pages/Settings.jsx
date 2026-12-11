@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { MainLayout } from "../components/layouts/MainLayout";
-import { PageHeader } from "../components/ui/page-header";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -12,13 +12,12 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import {
-  Settings as SettingsIcon,
   Save,
-  Upload,
   Building,
   DollarSign,
+  Home,
+  ChevronRight,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { useToast } from "../hooks/use-toast";
 import api from "../api/axios";
 
@@ -26,6 +25,7 @@ const Settings = () => {
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState(null);
   const [settings, setSettings] = useState({
@@ -89,11 +89,12 @@ const Settings = () => {
   };
 
   const handleSave = async () => {
+    setSaving(true);
     try {
       const token = localStorage.getItem("token");
       const formData = new FormData();
 
-      Object.keys(settings).forEach(key => {
+      Object.keys(settings).forEach((key) => {
         formData.append(key, settings[key]);
       });
 
@@ -104,7 +105,7 @@ const Settings = () => {
       const res = await api.post("/yard-settings", formData, {
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data"
+          "Content-Type": "multipart/form-data",
         },
       });
 
@@ -123,6 +124,8 @@ const Settings = () => {
         description: "Failed to save settings",
         variant: "destructive",
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -136,33 +139,46 @@ const Settings = () => {
 
   return (
     <MainLayout>
-      <PageHeader
-        title="Settings"
-        description="Configure your yard management system"
-        icon={SettingsIcon}
-      />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="max-w-4xl space-y-8"
-      >
-        <div className="stat-card">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Building className="w-5 h-5 text-primary" />
-            </div>
+      <div className="cyms-container-page incoming-page mx-auto max-w-7xl space-y-2 text-slate-800">
+        <section className="incoming-header">
+          <div className="incoming-header-row">
             <div>
-              <h3 className="text-lg font-semibold">Yard Information</h3>
-              <p className="text-sm text-muted-foreground">
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+                <Link to="/dashboard" aria-label="Dashboard">
+                  <Home size={16} />
+                </Link>
+                <ChevronRight size={14} />
+                <span>Settings</span>
+              </nav>
+              <h1>Settings</h1>
+              <p>Configure your yard management system.</p>
+            </div>
+            <Button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="incoming-register-button gap-2"
+            >
+              <Save size={16} /> {saving ? "Saving..." : "Save Settings"}
+            </Button>
+          </div>
+        </section>
+
+        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
+          <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="cyms-container-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+              <Building size={17} />
+            </span>
+            <div>
+              <h3 className="text-base font-semibold">Yard Information</h3>
+              <p className="text-xs text-slate-500">
                 Basic details about your container yard
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="space-y-1.5">
               <Label>Yard Name</Label>
               <Input
                 value={settings.yardName}
@@ -172,7 +188,7 @@ const Settings = () => {
               />
             </div>
 
-            <div>
+            <div className="space-y-1.5">
               <Label>Email</Label>
               <Input
                 type="email"
@@ -183,7 +199,7 @@ const Settings = () => {
               />
             </div>
 
-            <div>
+            <div className="space-y-1.5">
               <Label>Address</Label>
               <Input
                 value={settings.address}
@@ -193,7 +209,7 @@ const Settings = () => {
               />
             </div>
 
-            <div>
+            <div className="space-y-1.5">
               <Label>Contact</Label>
               <Input
                 value={settings.contact}
@@ -203,18 +219,18 @@ const Settings = () => {
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="space-y-1.5 md:col-span-2">
               <Label>Logo</Label>
-              <div className="flex items-center gap-4 mt-2">
-                <div className="relative flex items-center justify-center w-24 h-24 overflow-hidden border-2 border-dashed rounded-lg bg-muted">
+              <div className="mt-2 flex items-center gap-4">
+                <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-slate-200 bg-slate-50">
                   {logoPreview ? (
                     <img
                       src={logoPreview}
                       alt="Yard Logo"
-                      className="object-contain w-full h-full"
+                      className="h-full w-full object-contain"
                     />
                   ) : (
-                    <Building className="w-8 h-8 text-muted-foreground" />
+                    <Building className="h-8 w-8 text-slate-400" />
                   )}
                 </div>
                 <div className="space-y-2">
@@ -224,62 +240,54 @@ const Settings = () => {
                     onChange={handleLogoChange}
                     className="w-full max-w-xs"
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-slate-500">
                     Upload a logo image (PNG, JPG). Stored in frontend folder.
                   </p>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="stat-card">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-success/10">
-              <DollarSign className="w-5 h-5 text-success" />
-            </div>
+        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
+          <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="cyms-container-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+              <DollarSign size={17} />
+            </span>
             <div>
-              <h3 className="text-lg font-semibold">Rates & Charges</h3>
-              <p className="text-sm text-muted-foreground">
+              <h3 className="text-base font-semibold">Rates & Charges</h3>
+              <p className="text-xs text-slate-500">
                 Configure pricing for services
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             <InputField
               label="Ground Rent (20ft) / Day"
               value={settings.groundRent20ft}
-              onChange={(v) =>
-                setSettings({ ...settings, groundRent20ft: v })
-              }
+              onChange={(v) => setSettings({ ...settings, groundRent20ft: v })}
             />
 
             <InputField
               label="Ground Rent (40ft) / Day"
               value={settings.groundRent40ft}
-              onChange={(v) =>
-                setSettings({ ...settings, groundRent40ft: v })
-              }
+              onChange={(v) => setSettings({ ...settings, groundRent40ft: v })}
             />
 
             <InputField
               label="Plugging Rate / Hour"
               value={settings.pluggingRate}
-              onChange={(v) =>
-                setSettings({ ...settings, pluggingRate: v })
-              }
+              onChange={(v) => setSettings({ ...settings, pluggingRate: v })}
             />
 
             <InputField
               label="Overstay Threshold (Days)"
               value={settings.overstayDays}
-              onChange={(v) =>
-                setSettings({ ...settings, overstayDays: v })
-              }
+              onChange={(v) => setSettings({ ...settings, overstayDays: v })}
             />
 
-            <div>
+            <div className="space-y-1.5">
               <Label>Currency</Label>
               <Select
                 value={settings.currency}
@@ -299,21 +307,14 @@ const Settings = () => {
               </Select>
             </div>
           </div>
-        </div>
-
-        <div className="flex justify-end">
-          <Button size="lg" onClick={handleSave} className="gap-2">
-            <Save className="w-4 h-4" />
-            Save Settings
-          </Button>
-        </div>
-      </motion.div>
+        </section>
+      </div>
     </MainLayout>
   );
 };
 
 const InputField = ({ label, value, onChange }) => (
-  <div>
+  <div className="space-y-1.5">
     <Label>{label}</Label>
     <Input
       type="number"

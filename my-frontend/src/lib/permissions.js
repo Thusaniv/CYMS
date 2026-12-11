@@ -3,7 +3,6 @@ export const PERMISSIONS_CATALOG = [
   { key: "cyms.dashboard", system: "cyms", label: "Dashboard", path: "/dashboard" },
   { key: "cyms.container_in", system: "cyms", label: "Container IN", path: "/container-in" },
   { key: "cyms.container_out", system: "cyms", label: "Container OUT", path: "/container-out" },
-  { key: "cyms.containers", system: "cyms", label: "Container List", path: "/containers" },
   { key: "cyms.invoices", system: "cyms", label: "Invoices", path: "/invoices" },
   { key: "cyms.plugging", system: "cyms", label: "Plugging", path: "/plugging" },
   { key: "cyms.customers", system: "cyms", label: "Customers", path: "/customers" },

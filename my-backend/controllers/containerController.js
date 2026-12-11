@@ -107,6 +107,33 @@ exports.updateContainerOut = async (req, res) => {
   }
 };
 
+exports.updateOutDetails = async (req, res) => {
+  try {
+    const { outDate, outTime, outVehicleNo } = req.body;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(outDate || "") || !/^([01]\d|2[0-3]):[0-5]\d$/.test(outTime || "") || typeof outVehicleNo !== "string" || !outVehicleNo.trim()) {
+      return res.status(400).json({ message: "Valid departure date, time and vehicle number are required" });
+    }
+    const updated = await Container.updateOutDetails(req.params.id, { outDate, outTime, outVehicleNo: outVehicleNo.trim() });
+    if (!updated) return res.status(404).json({ message: "Departed container not found" });
+    res.json({ message: "Departure details updated" });
+  } catch (error) {
+    console.error("UPDATE OUT DETAILS ERROR:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteContainerOut = async (req, res) => {
+  try {
+    const success = await Container.deleteOut(req.params.id);
+    if (!success) return res.status(404).json({ message: "Container OUT record not found" });
+    res.json({ message: "Container OUT removed; container returned to yard" });
+  } catch (error) {
+    if (error.message === "Cannot remove check-out while an invoice exists for this container") return res.status(409).json({ message: error.message });
+    console.error("DELETE CONTAINER OUT ERROR:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 exports.deleteContainer = async (req, res) => {
   try {
     const { id } = req.params;
@@ -120,7 +147,7 @@ exports.deleteContainer = async (req, res) => {
   } catch (error) {
     console.error("DELETE CONTAINER ERROR:", error);
     
-    if (error.message === "Cannot delete container with existing invoice") {
+    if (error.message === "Cannot delete container with existing invoice" || error.message === "Delete the container OUT record first before deleting the IN record") {
       return res.status(400).json({ message: error.message });
     }
 

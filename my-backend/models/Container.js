@@ -89,6 +89,14 @@ class Container {
     return result.affectedRows > 0;
   }
 
+  static async updateOutDetails(id, { outDate, outTime, outVehicleNo }) {
+    const [result] = await db.query(
+      "UPDATE containers SET out_date = ?, out_time = ?, out_vehicle_no = ? WHERE id = ? AND is_out = 1",
+      [outDate, outTime, outVehicleNo, id]
+    );
+    return result.affectedRows > 0;
+  }
+
   static async getById(id) {
     const [rows] = await db.query(
       `SELECT c.*, cust.name as customer_name 
@@ -151,7 +159,22 @@ class Container {
     return result.affectedRows > 0;
   }
 
+  static async deleteOut(id) {
+    const [result] = await db.query(
+      `UPDATE containers SET out_date = NULL, out_time = NULL, out_vehicle_no = NULL, is_out = 0
+       WHERE id = ? AND is_out = 1 AND NOT EXISTS (SELECT 1 FROM invoices WHERE container_id = ?)`,
+      [id, id]
+    );
+    if (result.affectedRows) return true;
+    const [rows] = await db.query("SELECT is_out FROM containers WHERE id = ?", [id]);
+    if (rows.length && Number(rows[0].is_out) === 1) throw new Error("Cannot remove check-out while an invoice exists for this container");
+    return false;
+  }
+
   static async delete(id) {
+    const [containers] = await db.query("SELECT is_out FROM containers WHERE id = ?", [id]);
+    if (!containers.length) return false;
+    if (Number(containers[0].is_out) === 1) throw new Error("Delete the container OUT record first before deleting the IN record");
     // Check if container has an invoice
     const [invoiceCheck] = await db.query(
       "SELECT id FROM invoices WHERE container_id = ?",
@@ -163,8 +186,8 @@ class Container {
     }
 
     const [result] = await db.query(
-      "DELETE FROM containers WHERE id = ?",
-      [id]
+      "DELETE FROM containers WHERE id = ? AND (is_out = 0 OR is_out IS NULL) AND NOT EXISTS (SELECT 1 FROM invoices WHERE container_id = ?)",
+      [id, id]
     );
     return result.affectedRows > 0;
   }

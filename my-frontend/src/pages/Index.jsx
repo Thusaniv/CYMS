@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import { MainLayout } from "../components/layouts/MainLayout";
-import { PageHeader } from "../components/ui/page-header";
+import { Link } from "react-router-dom";
 import { StatCard } from "../components/dashboard/StatCard";
 import { ContainerChart } from "../components/dashboard/ContainerChart";
 import { RecentContainers } from "../components/dashboard/RecentContainers";
 import { CustomerBreakdown } from "../components/dashboard/CustomerBreakdown";
 import {
-  LayoutDashboard,
+  Home,
+  ChevronRight,
+  BarChart3,
   ArrowDownToLine,
   ArrowUpFromLine,
   Container,
@@ -15,6 +17,23 @@ import {
 } from "lucide-react";
 import api from "../api/axios";
 import { formatCurrency } from "../lib/currency";
+
+const DashboardHeader = () => (
+  <section className="incoming-header cyms-dashboard-header">
+    <div className="incoming-header-row">
+      <div>
+        <nav aria-label="Breadcrumb" className="incoming-breadcrumb"><Home size={16} /><ChevronRight size={14} /><span>Dashboard</span></nav>
+        <h1>Container Yard Dashboard</h1>
+        <p>Overview of container movements, yard activity and revenue.</p>
+      </div>
+      <div className="cyms-dashboard-actions">
+        <Link to="/container-in"><ArrowDownToLine size={16} /> Container IN</Link>
+        <Link to="/container-out"><ArrowUpFromLine size={16} /> Container OUT</Link>
+        <Link to="/reports"><BarChart3 size={16} /> Reports</Link>
+      </div>
+    </div>
+  </section>
+);
 
 const Index = () => {
   const [stats, setStats] = useState(null);
@@ -51,11 +70,7 @@ const Index = () => {
   if (loading) {
     return (
       <MainLayout>
-        <PageHeader
-          title="Dashboard"
-          description="Overview of your container yard operations"
-          icon={LayoutDashboard}
-        />
+        <div className="cyms-container-page incoming-page cyms-dashboard"><DashboardHeader /></div>
         <div className="flex items-center justify-center h-64">
           <p className="text-muted-foreground">Loading dashboard...</p>
         </div>
@@ -65,11 +80,8 @@ const Index = () => {
 
   return (
     <MainLayout>
-      <PageHeader
-        title="Dashboard"
-        description="Overview of your container yard operations"
-        icon={LayoutDashboard}
-      />
+      <div className="cyms-container-page incoming-page cyms-dashboard">
+      <DashboardHeader />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
@@ -124,6 +136,7 @@ const Index = () => {
       {/* Recent Activity */}
       <div className="grid grid-cols-1 gap-6">
         <RecentContainers data={recentActivity} />
+      </div>
       </div>
     </MainLayout>
   );
