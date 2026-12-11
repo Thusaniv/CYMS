@@ -1,4 +1,4 @@
-const Warehouse = require("../models/Warehouse");
+﻿const Warehouse = require("../models/Warehouse");
 const AuditLog = require("../models/AuditLog");
 const NumberSeries = require("../models/NumberSeries");
 const PrintConfig = require("../models/PrintConfig");

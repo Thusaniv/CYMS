@@ -1,4 +1,4 @@
-const db = require("../config/db");
+﻿const db = require("../config/db");
 const NumberSeries = require("./NumberSeries");
 
 const generateCode = (prefix) => {
