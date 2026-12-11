@@ -59,4 +59,25 @@ router.patch("/gate-passes/:id/cancel", requirePermission("warehouse.gate_passes
 
 router.get("/reports", requirePermission("warehouse.reports"), warehouseController.getReport);
 
+router.get(
+  "/number-series",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound"]),
+  warehouseController.getNumberSeries
+);
+router.put("/number-series/:key", requirePermission("warehouse.settings"), warehouseController.updateNumberSeries);
+
+router.get(
+  "/company-settings",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound", "warehouse.gate_passes", "warehouse.reports"]),
+  warehouseController.getCompanySettings
+);
+router.put("/company-settings", requirePermission("warehouse.settings"), warehouseController.saveCompanySettings);
+
+router.get(
+  "/print-templates",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound", "warehouse.gate_passes", "warehouse.reports"]),
+  warehouseController.getPrintTemplates
+);
+router.put("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.updatePrintTemplate);
+
 module.exports = router;

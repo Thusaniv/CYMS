@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const NumberSeries = require("./NumberSeries");
 
 const generateCode = (prefix) => {
   const now = new Date();
@@ -269,8 +270,11 @@ class Warehouse {
   }
 
   static async createItem(data) {
-    const batchCode = data.batch_code || generateCode("WH");
-    const tokenNo = data.owner_type === "outside" ? generateCode("TKN") : null;
+    const batchCode = await NumberSeries.generateNext("warehouse_batch", data.batch_code);
+    const tokenNo =
+      data.owner_type === "outside"
+        ? await NumberSeries.generateNext("warehouse_token", data.token_no)
+        : null;
     const qty = Number(data.quantity || 0);
 
     const [res] = await db.query(
@@ -304,7 +308,7 @@ class Warehouse {
     // Auto-create an entry Gate Pass / Token for outside customers (or if lorry/driver provided)
     let gatePass = null;
     if (data.owner_type === "outside" || data.lorry_no) {
-      const passNo = tokenNo || generateCode("GP-IN");
+      const passNo = tokenNo || (await NumberSeries.generateNext("warehouse_token"));
       const [gpRes] = await db.query(
         `INSERT INTO warehouse_gate_passes
          (pass_no, pass_type, item_id, owner_type, customer_id, lorry_no, person_name,
@@ -349,6 +353,7 @@ class Warehouse {
     quantity_out,
     out_date,
     invoice_no,
+    pass_no,
     lorry_no,
     person_name,
     person_id_no,
@@ -400,7 +405,7 @@ class Warehouse {
           ? "out_invoice"
           : "out_outside";
 
-      passNo = generateCode("GP-OUT");
+      passNo = await NumberSeries.generateNext("warehouse_gate_pass", pass_no);
       const [gpRes] = await db.query(
         `INSERT INTO warehouse_gate_passes
          (pass_no, pass_type, item_id, owner_type, customer_id, lorry_no, person_name,

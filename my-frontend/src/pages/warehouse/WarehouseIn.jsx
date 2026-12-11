@@ -12,6 +12,7 @@ export default function WarehouseIn() {
   const { toast } = useToast();
   const [customers, setCustomers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const [seriesMap, setSeriesMap] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -33,6 +34,8 @@ export default function WarehouseIn() {
   });
 
   const [form, setForm] = useState({
+    batch_code: "",
+    token_no: "",
     owner_type: "internal",
     customer_id: "",
     item_master_id: "",
@@ -56,6 +59,14 @@ export default function WarehouseIn() {
   useEffect(() => {
     loadCustomers();
     api.get("/warehouse/item-master").then((res) => setItemMaster(res.data)).catch(console.error);
+    api
+      .get("/warehouse/number-series")
+      .then((res) => {
+        const m = {};
+        (res.data || []).forEach((s) => (m[s.series_key] = s));
+        setSeriesMap(m);
+      })
+      .catch(console.error);
   }, []);
 
   const handleQuickCreateCustomer = async () => {
@@ -133,21 +144,19 @@ export default function WarehouseIn() {
       const selectedCust = customers.find((c) => String(c.id) === String(submittedForm.customer_id));
       setCreatedResult({
         ...res.data,
-        printData: res.data.gatePass
-          ? {
-              pass_no: res.data.gatePass.pass_no,
-              pass_type: "in",
-              batch_code: res.data.batch_code,
-              item_name: submittedForm.item_name,
-              quantity_moved: submittedForm.quantity,
-              unit: submittedForm.unit,
-              customer_name: selectedCust?.name || null,
-              customer_phone: selectedCust?.phone || null,
-              lorry_no: submittedForm.lorry_no,
-              person_name: submittedForm.driver_name || "Driver / Customer",
-              status: "active",
-            }
-          : null,
+        printData: {
+          pass_no: res.data.gatePass?.pass_no || res.data.token_no || res.data.batch_code,
+          pass_type: "in",
+          batch_code: res.data.batch_code,
+          item_name: submittedForm.item_name,
+          quantity_moved: submittedForm.quantity,
+          unit: submittedForm.unit,
+          customer_name: selectedCust?.name || "Own Store",
+          customer_phone: selectedCust?.phone || null,
+          lorry_no: submittedForm.lorry_no,
+          person_name: submittedForm.driver_name || "Storekeeper",
+          status: "active",
+        },
       });
       toast({
         title: "Stored in Cooling Warehouse",
@@ -155,6 +164,8 @@ export default function WarehouseIn() {
       });
       setForm({
         ...form,
+        batch_code: "",
+        token_no: "",
         item_name: "",
         category: "",
         quantity: "",
@@ -470,6 +481,36 @@ export default function WarehouseIn() {
             <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground border-b pb-2">
               2. Storage, Transport &amp; Gate Pass
             </h2>
+
+            {(seriesMap.warehouse_batch?.mode === "manual" ||
+              (form.owner_type === "outside" && seriesMap.warehouse_token?.mode === "manual")) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {seriesMap.warehouse_batch?.mode === "manual" && (
+                  <div>
+                    <Label className="text-xs font-semibold">Batch Code (Manual) *</Label>
+                    <Input
+                      required
+                      className="h-9 mt-1"
+                      value={form.batch_code}
+                      onChange={(e) => setForm({ ...form, batch_code: e.target.value })}
+                      placeholder="Enter batch code"
+                    />
+                  </div>
+                )}
+                {form.owner_type === "outside" && seriesMap.warehouse_token?.mode === "manual" && (
+                  <div>
+                    <Label className="text-xs font-semibold">Cooling Token No (Manual) *</Label>
+                    <Input
+                      required
+                      className="h-9 mt-1"
+                      value={form.token_no}
+                      onChange={(e) => setForm({ ...form, token_no: e.target.value })}
+                      placeholder="Enter token no"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

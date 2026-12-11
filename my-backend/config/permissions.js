@@ -19,6 +19,7 @@ const ALL_PERMISSIONS = [
   { key: "warehouse.customers", system: "warehouse", label: "Outside Customers" },
   { key: "warehouse.reports", system: "warehouse", label: "Reports" },
   { key: "warehouse.slabs", system: "warehouse", label: "Slab Pricing" },
+  { key: "warehouse.settings", system: "warehouse", label: "Number Series & Config" },
 ];
 
 const getDefaultPermissionsForSystem = (allowedSystems) => {

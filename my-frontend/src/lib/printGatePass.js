@@ -1,20 +1,177 @@
-const passTypeLabels = {
+import api from "../api/axios";
+
+const passToTemplateKey = {
+  in: "gate_pass_in",
+  out_store: "gate_pass_out",
+  out_invoice: "gate_pass_out",
+  out_outside: "path3_receipt",
+};
+
+const defaultTitles = {
   in: "COOLING STORE IN — TOKEN / GATE PASS",
   out_store: "GATE PASS — PATH 1: DIRECT TO STORE",
   out_invoice: "GATE PASS — PATH 2: STORE INVOICE PICKUP",
   out_outside: "GATE PASS & STORAGE RECEIPT — PATH 3: OUTSIDE CUSTOMER",
 };
 
-export function printGatePassSlip(pass) {
+const PAPER_DIMS = {
+  A4: { w: 794, h: 1123 },
+  A5: { w: 560, h: 794 },
+  "80mm": { w: 320, h: 620 },
+};
+
+export async function printGatePassSlip(pass, overrideTemplate = null) {
   if (!pass) return;
-  const win = window.open("", "_blank", "width=780,height=900");
+
+  let company = { company_name: "Cooling Warehouse Management" };
+  let tpl = overrideTemplate;
+
+  try {
+    const requests = [api.get("/warehouse/company-settings")];
+    if (!tpl) requests.push(api.get("/warehouse/print-templates"));
+    const results = await Promise.all(requests);
+    if (results[0]?.data) company = results[0].data;
+    if (!tpl && results[1]?.data) {
+      const key = passToTemplateKey[pass.pass_type] || "gate_pass_out";
+      tpl = (results[1].data || []).find((t) => t.template_key === key) || null;
+    }
+  } catch {
+    // fallback to defaults
+  }
+
+  const win = window.open("", "_blank", "width=950,height=900");
   if (!win) return;
 
-  const title = passTypeLabels[pass.pass_type] || "WAREHOUSE GATE PASS";
-  const issuedDate = pass.issued_at
-    ? new Date(pass.issued_at).toLocaleString()
-    : new Date().toLocaleString();
-  const isPath3 = pass.pass_type === "out_outside" || Number(pass.slab_amount) > 0;
+  const dt = pass.issued_at ? new Date(pass.issued_at) : new Date();
+  const headerTitle = tpl?.header_title || defaultTitles[pass.pass_type] || "WAREHOUSE GATE PASS";
+
+  const replacements = {
+    "{{company_name}}": company.company_name || "Cooling Warehouse Management",
+    "{{company_address}}": company.address || "",
+    "{{company_phone}}": company.phone || "",
+    "{{company_email}}": company.email || "",
+    "{{company_tax}}": company.tax_reg_no || "",
+    "{{pass_no}}": pass.pass_no || "—",
+    "{{date}}": dt.toLocaleDateString(),
+    "{{time}}": dt.toLocaleTimeString(),
+    "{{doc_title}}": headerTitle,
+    "{{batch_code}}": pass.batch_code || "—",
+    "{{item_name}}": pass.item_name || "—",
+    "{{quantity}}": `${pass.quantity_moved || 0} ${pass.unit || ""}`.trim(),
+    "{{customer_name}}": pass.customer_name || "Own Store",
+    "{{customer_phone}}": pass.customer_phone ? `(${pass.customer_phone})` : "",
+    "{{invoice_ref}}": pass.invoice_ref || "—",
+    "{{lorry_no}}": pass.lorry_no || "N/A",
+    "{{person_name}}": pass.person_name || "—",
+    "{{person_id_no}}": pass.person_id_no || "",
+    "{{days_stored}}": String(pass.slab_days || 0),
+    "{{total_charge}}": Number(pass.slab_amount || 0).toFixed(2),
+  };
+
+  const replaceTokens = (str) => {
+    let out = str || "";
+    Object.entries(replacements).forEach(([k, v]) => {
+      out = out.split(k).join(v);
+    });
+    return out;
+  };
+
+  // Visual Drag-and-Drop Layout Renderer
+  if (Array.isArray(tpl?.layout_json) && tpl.layout_json.length > 0) {
+    const pSize = tpl.paper_size || "A5";
+    const orient = tpl.orientation || "landscape";
+    const base = PAPER_DIMS[pSize] || PAPER_DIMS.A4;
+    const w = orient === "landscape" && pSize !== "80mm" ? base.h : base.w;
+    const h = orient === "landscape" && pSize !== "80mm" ? base.w : base.h;
+    const isPreprinted = Boolean(tpl.preprinted_mode);
+
+    const elsHtml = tpl.layout_json
+      .filter((el) => !(isPreprinted && el.hideOnPreprinted))
+      .map((el) => {
+        const style = `position:absolute;left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px;font-size:${el.fontSize || 12}px;font-weight:${el.bold ? 700 : 400};text-align:${el.align || "left"};color:${el.color || "#0f172a"};${
+          el.type === "line"
+            ? `background:${el.color || "#0f172a"};`
+            : el.border
+            ? `border:1px solid ${el.color || "#0f766e"};padding:2px 6px;`
+            : "padding:2px 6px;"
+        }box-sizing:border-box;overflow:hidden;`;
+
+        if (el.type === "logo") {
+          return company.logo_data
+            ? `<div style="${style}"><img src="${company.logo_data}" style="width:100%;height:100%;object-fit:contain;" /></div>`
+            : "";
+        }
+        if (el.type === "box" || el.type === "line") {
+          return `<div style="${style}"></div>`;
+        }
+        if (el.type === "table") {
+          const amt =
+            pass.pass_type === "out_outside" || Number(pass.slab_amount) > 0
+              ? `Rs. ${Number(pass.slab_amount || 0).toFixed(2)}`
+              : "—";
+          return `
+            <div style="${style}padding:0;">
+              <table style="width:100%;border-collapse:collapse;font-size:${el.fontSize || 12}px;">
+                <thead>
+                  <tr style="background:#f1f5f9;border-bottom:1px solid #cbd5e1;">
+                    <th style="padding:6px;text-align:left;">#</th>
+                    <th style="padding:6px;text-align:left;">ITEM / BATCH</th>
+                    <th style="padding:6px;text-align:right;">QTY</th>
+                    <th style="padding:6px;text-align:left;">UNIT</th>
+                    <th style="padding:6px;text-align:right;">CHARGE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="padding:8px 6px;">1</td>
+                    <td style="padding:8px 6px;"><strong>${replacements["{{item_name}}"]}</strong> (${replacements["{{batch_code}}"]})</td>
+                    <td style="padding:8px 6px;text-align:right;">${pass.quantity_moved || 0}</td>
+                    <td style="padding:8px 6px;">${pass.unit || ""}</td>
+                    <td style="padding:8px 6px;text-align:right;">${amt}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>`;
+        }
+        const content = `${el.prefix || ""}${replaceTokens(el.tag || el.text || "")}`;
+        return `<div style="${style}">${content}</div>`;
+      })
+      .join("");
+
+    win.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${pass.pass_no} - Print</title>
+          <style>
+            body { margin: 0; padding: 16px; font-family: Arial, sans-serif; background: #f8fafc; }
+            .sheet { position: relative; width: ${w}px; height: ${h}px; background: #fff; margin: 0 auto; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+            @media print { body { padding: 0; background: #fff; } .sheet { box-shadow: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="sheet">${elsHtml}</div>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+    return;
+  }
+
+  // Fallback Word-style HTML renderer
+  const accent = tpl?.accent_color || "#0f172a";
+  const fontSize = tpl?.font_size || 13;
+  const paperWidth = tpl?.paper_size === "80mm" ? "300px" : "680px";
+  const subHeader = tpl?.sub_header || "";
+  const showLogo = tpl ? Boolean(tpl.show_logo) : true;
+  const showSignatures = tpl ? Boolean(tpl.show_signatures) : true;
+
+  const bodyHtml = tpl?.body_html
+    ? replaceTokens(tpl.body_html)
+    : `<p><strong>Pass No:</strong> ${replacements["{{pass_no}}"]}</p><p><strong>Item:</strong> ${replacements["{{item_name}}"]} (${replacements["{{quantity}}"]})</p>`;
+  const footerHtml = replaceTokens(tpl?.footer_html || "");
+  const contactLine = [company.phone, company.email, company.website].filter(Boolean).join(" • ");
 
   win.document.write(`
     <!DOCTYPE html>
@@ -22,65 +179,37 @@ export function printGatePassSlip(pass) {
       <head>
         <title>${pass.pass_no} - Gate Pass</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 28px; color: #111827; }
-          .box { border: 2px solid #1e293b; border-radius: 10px; padding: 24px; max-width: 680px; margin: 0 auto; }
-          .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 14px; margin-bottom: 18px; }
-          .header h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
-          .header p { margin: 4px 0 0; font-size: 12px; color: #475569; font-weight: bold; }
-          .pass-no { font-size: 22px; font-weight: 800; color: #0f172a; margin-top: 8px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-          td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
-          td.label { color: #64748b; width: 40%; font-weight: 600; }
-          td.val { font-weight: 600; color: #0f172a; }
-          .charge-box { margin-top: 16px; padding: 12px 14px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; }
-          .charge-row { display: flex; justify-content: space-between; font-size: 14px; margin: 4px 0; }
-          .charge-total { font-size: 17px; font-weight: 800; color: #92400e; border-top: 1px solid #fcd34d; padding-top: 6px; margin-top: 6px; }
-          .sigs { display: flex; justify-content: space-between; margin-top: 44px; font-size: 12px; color: #475569; }
-          .sig-line { width: 180px; border-top: 1px solid #64748b; text-align: center; padding-top: 6px; }
-          @media print { body { padding: 0; } .no-print { display: none; } }
+          body { font-family: Arial, sans-serif; padding: 24px; color: #111827; font-size: ${fontSize}px; }
+          .box { border: 2px solid ${accent}; border-radius: 10px; padding: 22px; max-width: ${paperWidth}; margin: 0 auto; }
+          .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 14px; margin-bottom: 16px; }
+          .logo { max-height: 54px; margin-bottom: 6px; object-fit: contain; }
+          .comp-name { margin: 0; font-size: 18px; font-weight: 800; color: ${accent}; }
+          .comp-meta { margin: 3px 0 0; font-size: 11px; color: #475569; }
+          .doc-title { display: inline-block; margin-top: 10px; padding: 4px 12px; background: ${accent}; color: #fff; border-radius: 5px; font-size: 12px; font-weight: 700; }
+          .sub { margin-top: 4px; font-size: 11px; color: #64748b; }
+          .body-content { line-height: 1.65; }
+          .body-content p { margin: 5px 0; }
+          .footer-content { margin-top: 16px; padding-top: 10px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #475569; }
+          .sigs { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; font-size: 11px; color: #475569; }
+          .sig-line { flex: 1; border-top: 1px solid #64748b; text-align: center; padding-top: 5px; }
+          @media print { body { padding: 0; } }
         </style>
       </head>
       <body>
         <div class="box">
           <div class="header">
-            <h1>COOLING WAREHOUSE MANAGEMENT</h1>
-            <p>${title}</p>
-            <div class="pass-no">${pass.pass_no}</div>
+            ${showLogo && company.logo_data ? `<img class="logo" src="${company.logo_data}" alt="Logo" />` : ""}
+            <h1 class="comp-name">${company.company_name || "Cooling Warehouse Management"}</h1>
+            ${company.address ? `<p class="comp-meta">${company.address}</p>` : ""}
+            ${contactLine ? `<p class="comp-meta">${contactLine}</p>` : ""}
+            <div class="doc-title">${headerTitle}</div>
+            ${subHeader ? `<div class="sub">${subHeader}</div>` : ""}
           </div>
-
-          <table>
-            <tr><td class="label">Issued Date &amp; Time</td><td class="val">${issuedDate}</td></tr>
-            <tr><td class="label">Batch Code</td><td class="val">${pass.batch_code || "—"}</td></tr>
-            <tr><td class="label">Item Name</td><td class="val">${pass.item_name || "—"}</td></tr>
-            <tr><td class="label">Quantity</td><td class="val">${pass.quantity_moved || 0} ${pass.unit || ""}</td></tr>
-            ${pass.customer_name ? `<tr><td class="label">Outside Customer</td><td class="val">${pass.customer_name}${pass.customer_phone ? ` (${pass.customer_phone})` : ""}</td></tr>` : ""}
-            ${pass.invoice_ref ? `<tr><td class="label">Store Invoice No</td><td class="val">${pass.invoice_ref}</td></tr>` : ""}
-            <tr><td class="label">Lorry / Vehicle No</td><td class="val">${pass.lorry_no || "N/A"}</td></tr>
-            <tr><td class="label">Person / Driver Name</td><td class="val">${pass.person_name || "—"}</td></tr>
-            ${pass.person_id_no ? `<tr><td class="label">NIC / ID No</td><td class="val">${pass.person_id_no}</td></tr>` : ""}
-            <tr><td class="label">Gate Status</td><td class="val">${(pass.status || "active").toUpperCase()}</td></tr>
-          </table>
-
-          ${
-            isPath3
-              ? `
-            <div class="charge-box">
-              <div class="charge-row"><span>Days Stored in Cooling:</span><strong>${pass.slab_days || 0} days</strong></div>
-              <div class="charge-row charge-total"><span>Total Slab Storage Charge:</span><span>Rs. ${Number(pass.slab_amount || 0).toFixed(2)}</span></div>
-            </div>
-          `
-              : ""
-          }
-
-          <div class="sigs">
-            <div class="sig-line">Warehouse Officer / Storekeeper</div>
-            <div class="sig-line">Driver / Receiver Signature</div>
-            <div class="sig-line">Gate Security</div>
-          </div>
+          <div class="body-content">${bodyHtml}</div>
+          ${footerHtml ? `<div class="footer-content">${footerHtml}</div>` : ""}
+          ${showSignatures ? `<div class="sigs"><div class="sig-line">Storekeeper</div><div class="sig-line">Driver / Receiver</div><div class="sig-line">Gate Security</div></div>` : ""}
         </div>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
+        <script>window.onload = function() { window.print(); };</script>
       </body>
     </html>
   `);

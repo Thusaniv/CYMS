@@ -198,6 +198,94 @@ async function initDb() {
       )
     `);
 
+    // 9. Number Series Configuration
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS number_series (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        series_key VARCHAR(60) NOT NULL UNIQUE,
+        label VARCHAR(120) NOT NULL,
+        system_name VARCHAR(30) NOT NULL DEFAULT 'warehouse',
+        mode ENUM('auto', 'manual') NOT NULL DEFAULT 'auto',
+        prefix VARCHAR(30) NOT NULL DEFAULT '',
+        suffix VARCHAR(30) NOT NULL DEFAULT '',
+        reset_type ENUM('never', 'monthly', 'yearly') NOT NULL DEFAULT 'monthly',
+        include_period TINYINT(1) NOT NULL DEFAULT 1,
+        digits INT NOT NULL DEFAULT 4,
+        next_number INT NOT NULL DEFAULT 1,
+        last_period VARCHAR(10) NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+
+    const [nsCount] = await db.query("SELECT COUNT(*) AS count FROM number_series");
+    if (nsCount[0].count === 0) {
+      await db.query(`
+        INSERT INTO number_series
+          (series_key, label, system_name, mode, prefix, suffix, reset_type, include_period, digits, next_number)
+        VALUES
+          ('warehouse_batch', 'Cooling Store Batch Code', 'warehouse', 'auto', 'WH-', '', 'monthly', 1, 4, 1),
+          ('warehouse_token', 'Cooling IN Token / Pass', 'warehouse', 'auto', 'TKN-', '', 'monthly', 1, 4, 1),
+          ('warehouse_gate_pass', 'Outbound Gate Pass No', 'warehouse', 'auto', 'GP-', '', 'monthly', 1, 4, 1),
+          ('cyms_invoice', 'CYMS Invoice Number', 'cyms', 'auto', 'INV-', '', 'yearly', 1, 4, 1)
+      `);
+    }
+
+    // 10. Warehouse Company Settings
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_company_settings (
+        id INT PRIMARY KEY DEFAULT 1,
+        company_name VARCHAR(200) NOT NULL DEFAULT 'Cooling Warehouse Management',
+        tagline VARCHAR(200) NULL,
+        address TEXT NULL,
+        phone VARCHAR(80) NULL,
+        email VARCHAR(120) NULL,
+        website VARCHAR(120) NULL,
+        tax_reg_no VARCHAR(80) NULL,
+        logo_data LONGTEXT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+    await db.query(`
+      INSERT IGNORE INTO warehouse_company_settings (id, company_name, tagline)
+      VALUES (1, 'Cooling Warehouse Management', 'Cold Storage & Logistics')
+    `);
+
+    // 11. Editable Print Templates (No-Code Word-like Editor)
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS print_templates (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        template_key VARCHAR(60) NOT NULL UNIQUE,
+        title VARCHAR(150) NOT NULL,
+        header_title VARCHAR(200) NOT NULL,
+        sub_header VARCHAR(200) NULL,
+        body_html LONGTEXT NULL,
+        footer_html LONGTEXT NULL,
+        show_logo TINYINT(1) NOT NULL DEFAULT 1,
+        show_signatures TINYINT(1) NOT NULL DEFAULT 1,
+        accent_color VARCHAR(20) NOT NULL DEFAULT '#0f172a',
+        paper_size ENUM('A4', 'A5', '80mm') NOT NULL DEFAULT 'A4',
+        font_size INT NOT NULL DEFAULT 13,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+    await ensureColumn("print_templates", "layout_json", "LONGTEXT NULL");
+    await ensureColumn("print_templates", "orientation", "ENUM('portrait', 'landscape') NOT NULL DEFAULT 'portrait'");
+    await ensureColumn("print_templates", "preprinted_mode", "TINYINT(1) NOT NULL DEFAULT 0");
+    await ensureColumn("print_templates", "bg_image", "LONGTEXT NULL");
+
+    const [ptCount] = await db.query("SELECT COUNT(*) AS count FROM print_templates");
+    if (ptCount[0].count === 0) {
+      await db.query(`
+        INSERT INTO print_templates
+          (template_key, title, header_title, sub_header, body_html, footer_html, show_logo, show_signatures, accent_color, paper_size, font_size)
+        VALUES
+          ('gate_pass_in', 'Cooling Store IN Token', 'COOLING STORE IN — TOKEN / GATE PASS', 'Authorized Entry Slip', '<p><strong>Token / Pass No:</strong> {{pass_no}}</p><p><strong>Date &amp; Time:</strong> {{date}}</p><p><strong>Customer:</strong> {{customer_name}} {{customer_phone}}</p><p><strong>Batch:</strong> {{batch_code}} | <strong>Item:</strong> {{item_name}} ({{quantity}})</p><p><strong>Lorry No:</strong> {{lorry_no}} | <strong>Driver / Person:</strong> {{person_name}}</p>', '<p>Please keep this token safely for item collection.</p>', 1, 1, '#0e7490', 'A4', 13),
+          ('gate_pass_out', 'Outbound Gate Pass', 'WAREHOUSE OUTBOUND GATE PASS', 'Authorized Exit Slip', '<p><strong>Gate Pass No:</strong> {{pass_no}}</p><p><strong>Date &amp; Time:</strong> {{date}}</p><p><strong>Invoice / Ref:</strong> {{invoice_ref}}</p><p><strong>Batch:</strong> {{batch_code}} | <strong>Item:</strong> {{item_name}} ({{quantity}})</p><p><strong>Lorry No:</strong> {{lorry_no}} | <strong>Receiver:</strong> {{person_name}} ({{person_id_no}})</p>', '<p>Verified at warehouse gate prior to vehicle exit.</p>', 1, 1, '#1d4ed8', 'A4', 13),
+          ('path3_receipt', 'Outside Customer Pickup & Slab Receipt', 'GATE PASS &amp; COOLING STORAGE RECEIPT', 'Outside Customer Collection', '<p><strong>Gate Pass No:</strong> {{pass_no}}</p><p><strong>Date &amp; Time:</strong> {{date}}</p><p><strong>Outside Customer:</strong> {{customer_name}} {{customer_phone}}</p><p><strong>Batch:</strong> {{batch_code}} | <strong>Item:</strong> {{item_name}} ({{quantity}})</p><p><strong>Lorry No:</strong> {{lorry_no}} | <strong>Person:</strong> {{person_name}}</p><p><strong>Days Stored:</strong> {{days_stored}} days | <strong>Total Storage Charge:</strong> Rs. {{total_charge}}</p>', '<p>Thank you for storing with {{company_name}}.</p>', 1, 1, '#b45309', 'A4', 13),
+          ('warehouse_report', 'Cooling Warehouse Report Header', 'COOLING WAREHOUSE REPORT', 'Management Summary', '<p>Generated for <strong>{{company_name}}</strong></p>', '<p>Confidential — Internal &amp; Management Use</p>', 1, 0, '#0f172a', 'A4', 12)
+      `);
+    }
+
     console.log("Database schema initialized successfully");
   } catch (err) {
     console.error("Database initialization error:", err);

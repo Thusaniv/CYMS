@@ -28,6 +28,8 @@ import WarehouseCustomers from "./pages/warehouse/WarehouseCustomers";
 import WarehouseSlabs from "./pages/warehouse/WarehouseSlabs";
 import WarehouseItemMaster from "./pages/warehouse/WarehouseItemMaster";
 import WarehouseReports from "./pages/warehouse/WarehouseReports";
+import WarehouseSettings from "./pages/warehouse/WarehouseSettings";
+import VisualPrintDesigner from "./pages/warehouse/VisualPrintDesigner";
 
 const queryClient = new QueryClient();
 
@@ -110,6 +112,8 @@ function App() {
             <Route path="/warehouse/customers" element={<PrivateRoute permission="warehouse.customers"><WarehouseCustomers /></PrivateRoute>} />
             <Route path="/warehouse/reports" element={<PrivateRoute permission="warehouse.reports"><WarehouseReports /></PrivateRoute>} />
             <Route path="/warehouse/slabs" element={<PrivateRoute permission="warehouse.slabs"><WarehouseSlabs /></PrivateRoute>} />
+            <Route path="/warehouse/settings" element={<PrivateRoute permission="warehouse.settings"><WarehouseSettings /></PrivateRoute>} />
+            <Route path="/warehouse/print-designer" element={<PrivateRoute permission="warehouse.settings"><VisualPrintDesigner /></PrivateRoute>} />
 
             <Route path="*" element={<NotFound />} />
 

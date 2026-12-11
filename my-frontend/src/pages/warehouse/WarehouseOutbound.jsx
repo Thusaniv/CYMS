@@ -36,6 +36,7 @@ export default function WarehouseOutbound() {
   const { toast } = useToast();
   const [activePath, setActivePath] = useState("direct_to_store");
   const [items, setItems] = useState([]);
+  const [seriesMap, setSeriesMap] = useState({});
   const [slabPreview, setSlabPreview] = useState(null);
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +46,7 @@ export default function WarehouseOutbound() {
     quantity_out: "",
     out_date: new Date().toISOString().slice(0, 10),
     invoice_no: "",
+    pass_no: "",
     lorry_no: "",
     person_name: "",
     person_id_no: "",
@@ -59,6 +61,14 @@ export default function WarehouseOutbound() {
 
   useEffect(() => {
     loadItems();
+    api
+      .get("/warehouse/number-series")
+      .then((res) => {
+        const m = {};
+        (res.data || []).forEach((s) => (m[s.series_key] = s));
+        setSeriesMap(m);
+      })
+      .catch(console.error);
   }, []);
 
   const currentPathMeta = PATHS.find((p) => p.id === activePath);
@@ -114,30 +124,28 @@ export default function WarehouseOutbound() {
       });
       setResult({
         ...res.data,
-        printData: res.data.passNo
-          ? {
-              pass_no: res.data.passNo,
-              pass_type:
-                activePath === "direct_to_store"
-                  ? "out_store"
-                  : activePath === "store_invoice_pickup"
-                  ? "out_invoice"
-                  : "out_outside",
-              batch_code: itemSnapshot?.batch_code,
-              item_name: itemSnapshot?.item_name,
-              quantity_moved: submittedForm.quantity_out,
-              unit: itemSnapshot?.unit,
-              customer_name: itemSnapshot?.customer_name,
-              customer_phone: itemSnapshot?.customer_phone,
-              invoice_ref: submittedForm.invoice_no,
-              lorry_no: submittedForm.lorry_no,
-              person_name: submittedForm.person_name || "Store Staff",
-              person_id_no: submittedForm.person_id_no,
-              slab_days: res.data.daysStored,
-              slab_amount: res.data.totalCharge,
-              status: "active",
-            }
-          : null,
+        printData: {
+          pass_no: res.data.passNo || itemSnapshot?.batch_code || "TRANSFER",
+          pass_type:
+            activePath === "direct_to_store"
+              ? "out_store"
+              : activePath === "store_invoice_pickup"
+              ? "out_invoice"
+              : "out_outside",
+          batch_code: itemSnapshot?.batch_code,
+          item_name: itemSnapshot?.item_name,
+          quantity_moved: submittedForm.quantity_out,
+          unit: itemSnapshot?.unit,
+          customer_name: itemSnapshot?.customer_name || "Own Store",
+          customer_phone: itemSnapshot?.customer_phone,
+          invoice_ref: submittedForm.invoice_no,
+          lorry_no: submittedForm.lorry_no,
+          person_name: submittedForm.person_name || "Store Staff",
+          person_id_no: submittedForm.person_id_no,
+          slab_days: res.data.daysStored,
+          slab_amount: res.data.totalCharge,
+          status: "active",
+        },
       });
       toast({
         title: "Outbound Processed",
@@ -150,6 +158,7 @@ export default function WarehouseOutbound() {
         item_id: "",
         quantity_out: "",
         invoice_no: "",
+        pass_no: "",
         lorry_no: "",
         person_name: "",
         person_id_no: "",
@@ -299,6 +308,17 @@ export default function WarehouseOutbound() {
                   placeholder="Optional ID number"
                 />
               </div>
+              {seriesMap.warehouse_gate_pass?.mode === "manual" && (
+                <div>
+                  <Label>Gate Pass No (Manual) *</Label>
+                  <Input
+                    required
+                    value={form.pass_no}
+                    onChange={(e) => setForm({ ...form, pass_no: e.target.value })}
+                    placeholder="Enter Gate Pass No"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
