@@ -1,0 +1,758 @@
+import { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
+import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
+import api from "../../api/axios";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Badge } from "../../components/ui/badge";
+import { useToast } from "../../hooks/use-toast";
+import { printGatePassSlip } from "../../lib/printGatePass";
+import { printWarehouseReport } from "../../lib/printWarehouseReport";
+import {
+  Download,
+  Filter,
+  BarChart3,
+  CheckCircle2,
+  Printer,
+  Search,
+  Boxes,
+  ArrowUpFromLine,
+  Clock,
+  AlertTriangle,
+  Package,
+} from "lucide-react";
+
+const pathLabels = {
+  direct_to_store: "Path 1: Direct to Store",
+  store_invoice_pickup: "Path 2: Store Invoice Pickup",
+  outside_customer_pickup: "Path 3: Outside Pickup",
+};
+
+const toYMD = (d) => d.toISOString().slice(0, 10);
+
+export default function WarehouseReports() {
+  const { toast } = useToast();
+  const [customers, setCustomers] = useState([]);
+  const [report, setReport] = useState({
+    summary: {},
+    items: [],
+    outboundLogs: [],
+    pendingDues: [],
+    agingItems: [],
+    itemSummary: [],
+  });
+  const [tab, setTab] = useState("outbound");
+  const [preset, setPreset] = useState("all");
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({
+    from: "",
+    to: "",
+    owner_type: "all",
+    outbound_path: "all",
+    payment_status: "all",
+    customer_id: "",
+  });
+
+  const loadReport = (f = filters) => {
+    api
+      .get("/warehouse/reports", { params: f })
+      .then((res) => setReport(res.data))
+      .catch(console.error);
+  };
+
+  useEffect(() => {
+    api.get("/warehouse/customers").then((res) => setCustomers(res.data)).catch(console.error);
+    loadReport();
+  }, []);
+
+  const applyPreset = (key) => {
+    setPreset(key);
+    const now = new Date();
+    let from = "";
+    let to = toYMD(now);
+
+    if (key === "today") {
+      from = toYMD(now);
+    } else if (key === "yesterday") {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      from = toYMD(y);
+      to = toYMD(y);
+    } else if (key === "week") {
+      const w = new Date(now);
+      w.setDate(w.getDate() - 6);
+      from = toYMD(w);
+    } else if (key === "month") {
+      from = toYMD(new Date(now.getFullYear(), now.getMonth(), 1));
+    } else if (key === "last_month") {
+      from = toYMD(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+      to = toYMD(new Date(now.getFullYear(), now.getMonth(), 0));
+    } else {
+      from = "";
+      to = "";
+    }
+
+    const next = { ...filters, from, to };
+    setFilters(next);
+    loadReport(next);
+  };
+
+  const handleFilter = (e) => {
+    e.preventDefault();
+    setPreset("custom");
+    loadReport(filters);
+  };
+
+  const handleMarkPaid = async (id) => {
+    try {
+      await api.patch(`/warehouse/outbound/${id}/pay`, { payment_method: "Cash" });
+      toast({ title: "Paid", description: "Marked outside storage bill as Paid" });
+      loadReport(filters);
+    } catch {
+      toast({ title: "Error", description: "Failed to update payment", variant: "destructive" });
+    }
+  };
+
+  const matchesSearch = (obj) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return Object.values(obj).some((v) => v && String(v).toLowerCase().includes(q));
+  };
+
+  const outboundLogs = (report.outboundLogs || []).filter(matchesSearch);
+  const inboundItems = (report.items || []).filter(matchesSearch);
+  const pendingDues = (report.pendingDues || []).filter(matchesSearch);
+  const agingItems = (report.agingItems || []).filter(matchesSearch);
+  const itemSummary = (report.itemSummary || []).filter(matchesSearch);
+
+  const outboundChargeTotal = outboundLogs.reduce((s, o) => s + Number(o.total_storage_charge || 0), 0);
+  const pendingDuesTotal = pendingDues.reduce((s, o) => s + Number(o.total_storage_charge || 0), 0);
+
+  const handleExportExcel = () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        outboundLogs.map((o) => ({
+          Date: String(o.out_date).slice(0, 10),
+          BatchCode: o.batch_code,
+          Item: o.item_name,
+          Customer: o.customer_name || "Own Store",
+          Path: pathLabels[o.outbound_path] || o.outbound_path,
+          QtyOut: `${o.quantity_out} ${o.unit}`,
+          GatePass: o.pass_no || "-",
+          InvoiceNo: o.invoice_no || "-",
+          DaysStored: o.days_stored || 0,
+          Charge: Number(o.total_storage_charge || 0),
+          Payment: o.payment_status || "-",
+        }))
+      ),
+      "Outbound Logs"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        inboundItems.map((i) => ({
+          InDate: String(i.in_date).slice(0, 10),
+          BatchCode: i.batch_code,
+          TokenNo: i.token_no || "-",
+          Owner: i.owner_type === "internal" ? "Own Store" : i.customer_name || "Outside",
+          Item: i.item_name,
+          Room: i.storage_location || "-",
+          QtyIn: `${i.quantity} ${i.unit}`,
+          Remaining: `${i.remaining_quantity} ${i.unit}`,
+          Status: i.status,
+        }))
+      ),
+      "Inbound Cooling"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        pendingDues.map((p) => ({
+          OutDate: String(p.out_date).slice(0, 10),
+          Customer: p.customer_name || "-",
+          Phone: p.customer_phone || "-",
+          Item: p.item_name,
+          Days: p.days_stored,
+          PendingAmount: Number(p.total_storage_charge || 0),
+        }))
+      ),
+      "Pending Dues"
+    );
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemSummary), "Item Summary");
+    XLSX.writeFile(wb, `Warehouse_Report_${toYMD(new Date())}.xlsx`);
+  };
+
+  const handlePrintPdf = () => {
+    const s = report.summary || {};
+    const summaryCards = [
+      { label: "Batches IN", value: s.totalBatchesIn ?? 0 },
+      { label: "Active in Cooling", value: s.activeBatchesInCooling ?? 0 },
+      { label: "Paid Revenue", value: `Rs. ${Number(s.totalOutsidePaid || 0).toFixed(2)}` },
+      { label: "Pending Dues", value: `Rs. ${Number(s.totalOutsidePending || 0).toFixed(2)}` },
+    ];
+
+    if (tab === "outbound") {
+      printWarehouseReport({
+        title: "Outbound Movements Report",
+        filters,
+        summaryCards,
+        columns: ["Date", "Batch / Item", "Customer", "Path", "Qty Out", "Pass / Inv", "Slab Charge", "Payment"],
+        rows: outboundLogs.map((o) => [
+          String(o.out_date).slice(0, 10),
+          `${o.item_name} (${o.batch_code})`,
+          o.customer_name || "Own Store",
+          pathLabels[o.outbound_path] || o.outbound_path,
+          `${o.quantity_out} ${o.unit}`,
+          o.pass_no || o.invoice_no || "—",
+          o.outbound_path === "outside_customer_pickup" ? `Rs. ${Number(o.total_storage_charge).toFixed(2)}` : "—",
+          o.outbound_path === "outside_customer_pickup" ? o.payment_status : "—",
+        ]),
+        footerText: `Total Outside Slab Charge: Rs. ${outboundChargeTotal.toFixed(2)}`,
+      });
+    } else if (tab === "inbound") {
+      printWarehouseReport({
+        title: "Cooling Store IN Report",
+        filters,
+        summaryCards,
+        columns: ["IN Date", "Batch / Token", "Owner", "Item", "Room", "Remaining / Total", "Status"],
+        rows: inboundItems.map((i) => [
+          String(i.in_date).slice(0, 10),
+          `${i.batch_code}${i.token_no ? ` / ${i.token_no}` : ""}`,
+          i.owner_type === "internal" ? "Own Store" : i.customer_name || "Outside",
+          i.item_name,
+          i.storage_location || "—",
+          `${i.remaining_quantity} / ${i.quantity} ${i.unit}`,
+          i.status,
+        ]),
+      });
+    } else if (tab === "dues") {
+      printWarehouseReport({
+        title: "Outside Customer Pending Dues",
+        filters,
+        summaryCards,
+        columns: ["Out Date", "Customer", "Phone", "Item / Batch", "Days", "Gate Pass", "Amount Due"],
+        rows: pendingDues.map((p) => [
+          String(p.out_date).slice(0, 10),
+          p.customer_name || "—",
+          p.customer_phone || "—",
+          `${p.item_name} (${p.batch_code})`,
+          `${p.days_stored} d`,
+          p.pass_no || "—",
+          `Rs. ${Number(p.total_storage_charge || 0).toFixed(2)}`,
+        ]),
+        footerText: `Total Pending Dues: Rs. ${pendingDuesTotal.toFixed(2)}`,
+      });
+    } else if (tab === "aging") {
+      printWarehouseReport({
+        title: "Active Cooling Stock Aging Report",
+        filters,
+        summaryCards,
+        columns: ["IN Date", "Batch", "Owner", "Item", "Room", "Remaining", "Days in Cooling", "Slab"],
+        rows: agingItems.map((a) => [
+          String(a.in_date).slice(0, 10),
+          a.batch_code,
+          a.owner_type === "internal" ? "Own Store" : a.customer_name || "Outside",
+          a.item_name,
+          a.storage_location || "—",
+          `${a.remaining_quantity} ${a.unit}`,
+          `${a.days_in_cooling} days`,
+          a.slabBucket,
+        ]),
+      });
+    } else {
+      printWarehouseReport({
+        title: "Item-Wise Stock Summary",
+        filters,
+        summaryCards,
+        columns: ["Item Name", "Unit", "Batches", "Total IN", "Total OUT", "Current Balance"],
+        rows: itemSummary.map((r) => [r.item_name, r.unit, r.batches, r.total_in, r.total_out, r.remaining]),
+      });
+    }
+  };
+
+  const s = report.summary || {};
+
+  return (
+    <WarehouseLayout>
+      <div className="flex flex-col gap-3 lg:h-[calc(100vh-4rem)]">
+        {/* Compact Header */}
+        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-950 text-white rounded-xl px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-md shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="p-2 rounded-lg bg-cyan-500/20 text-cyan-300">
+              <BarChart3 className="w-5 h-5" />
+            </span>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight leading-tight">
+                Cooling Warehouse Reports
+              </h1>
+              <p className="text-xs text-slate-300">
+                Operational, financial, aging, and customer reports — Excel &amp; Print/PDF.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handlePrintPdf}
+              className="gap-1.5 bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 text-xs"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print / PDF
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleExportExcel}
+              className="gap-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white border-0 shadow-sm h-8 text-xs"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Excel
+            </Button>
+          </div>
+        </div>
+
+        {/* Compact Quick Date Presets + Search + Filters */}
+        <div className="bg-card border rounded-xl p-3.5 space-y-2.5 shadow-sm shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground mr-1">Range:</span>
+              {[
+                { key: "today", label: "Today" },
+                { key: "yesterday", label: "Yesterday" },
+                { key: "week", label: "Last 7 Days" },
+                { key: "month", label: "This Month" },
+                { key: "last_month", label: "Last Month" },
+                { key: "all", label: "All Time" },
+              ].map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => applyPreset(p.key)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                    preset === p.key
+                      ? "bg-cyan-600 text-white shadow-sm"
+                      : "bg-muted hover:bg-muted/80 text-foreground"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Quick search..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8 h-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <form onSubmit={handleFilter} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 items-end pt-2 border-t">
+            <div>
+              <Label className="text-[11px] text-muted-foreground">From Date</Label>
+              <Input type="date" className="h-8 text-xs" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">To Date</Label>
+              <Input type="date" className="h-8 text-xs" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Owner Type</Label>
+              <select
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={filters.owner_type}
+                onChange={(e) => setFilters({ ...filters, owner_type: e.target.value })}
+              >
+                <option value="all">All Owners</option>
+                <option value="internal">Own Store Stock</option>
+                <option value="outside">Outside Customers</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Outbound Path</Label>
+              <select
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={filters.outbound_path}
+                onChange={(e) => setFilters({ ...filters, outbound_path: e.target.value })}
+              >
+                <option value="all">All 3 Paths</option>
+                <option value="direct_to_store">Path 1: Direct to Store</option>
+                <option value="store_invoice_pickup">Path 2: Store Invoice</option>
+                <option value="outside_customer_pickup">Path 3: Outside Pickup</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Payment</Label>
+              <select
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={filters.payment_status}
+                onChange={(e) => setFilters({ ...filters, payment_status: e.target.value })}
+              >
+                <option value="all">All Payments</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending Dues</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Outside Customer</Label>
+              <select
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={filters.customer_id}
+                onChange={(e) => setFilters({ ...filters, customer_id: e.target.value })}
+              >
+                <option value="">All Customers</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="submit" size="sm" className="gap-1.5 h-8 text-xs">
+              <Filter className="w-3.5 h-3.5" /> Apply
+            </Button>
+          </form>
+        </div>
+
+        {/* Report Tabs */}
+        <div className="flex flex-wrap gap-1.5 shrink-0">
+          {[
+            { id: "outbound", label: `Outbound (3 Paths) (${outboundLogs.length})`, icon: ArrowUpFromLine },
+            { id: "inbound", label: `Cooling IN (${inboundItems.length})`, icon: Boxes },
+            { id: "dues", label: `Pending Dues (${pendingDues.length})`, icon: AlertTriangle },
+            { id: "aging", label: `Aging & Overdue (${agingItems.length})`, icon: Clock },
+            { id: "items", label: `Item Summary (${itemSummary.length})`, icon: Package },
+          ].map((t) => (
+            <Button
+              key={t.id}
+              size="sm"
+              variant={tab === t.id ? "default" : "outline"}
+              onClick={() => setTab(t.id)}
+              className="gap-1.5 h-8 text-xs"
+            >
+              <t.icon className="w-3.5 h-3.5" />
+              {t.label}
+            </Button>
+          ))}
+        </div>
+
+        {/* Full-Height Scrollable Table Container */}
+        <div className="flex-1 min-h-[380px] bg-card border rounded-xl overflow-hidden shadow-sm flex flex-col">
+
+        {/* TAB 1: OUTBOUND */}
+        {tab === "outbound" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Batch / Item</th>
+                    <th className="py-3 px-4">Customer</th>
+                    <th className="py-3 px-4">Path</th>
+                    <th className="py-3 px-4">Qty Out</th>
+                    <th className="py-3 px-4">Gate Pass / Inv</th>
+                    <th className="py-3 px-4 text-right">Slab Charge</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border [&_td]:border-slate-200">
+                  {outboundLogs.map((o) => (
+                    <tr key={o.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                      <td className="py-3 px-4">{String(o.out_date).slice(0, 10)}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium">{o.item_name}</div>
+                        <div className="text-xs text-muted-foreground">{o.batch_code}</div>
+                      </td>
+                      <td className="py-3 px-4">{o.customer_name || "Own Store"}</td>
+                      <td className="py-3 px-4">{pathLabels[o.outbound_path] || o.outbound_path}</td>
+                      <td className="py-3 px-4">
+                        {o.quantity_out} {o.unit}
+                      </td>
+                      <td className="py-3 px-4 text-xs">
+                        {o.pass_no || "—"} {o.invoice_no ? `• Inv: ${o.invoice_no}` : ""}
+                      </td>
+                      <td className="py-3 px-4 text-right font-semibold">
+                        {o.outbound_path === "outside_customer_pickup"
+                          ? `Rs. ${Number(o.total_storage_charge).toFixed(2)} (${o.days_stored}d)`
+                          : "—"}
+                      </td>
+                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                        {o.pass_no && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              printGatePassSlip({
+                                pass_no: o.pass_no,
+                                pass_type: o.pass_type,
+                                batch_code: o.batch_code,
+                                item_name: o.item_name,
+                                quantity_moved: o.quantity_moved || o.quantity_out,
+                                unit: o.unit,
+                                customer_name: o.customer_name,
+                                customer_phone: o.customer_phone,
+                                invoice_ref: o.invoice_ref || o.invoice_no,
+                                lorry_no: o.lorry_no,
+                                person_name: o.person_name,
+                                person_id_no: o.person_id_no,
+                                slab_days: o.slab_days || o.days_stored,
+                                slab_amount: o.slab_amount || o.total_storage_charge,
+                                status: o.pass_status || "active",
+                              })
+                            }
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                        {o.outbound_path === "outside_customer_pickup" &&
+                          (o.payment_status === "pending" ? (
+                            <Button size="sm" variant="outline" onClick={() => handleMarkPaid(o.id)} className="gap-1 text-xs h-7">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Mark Paid
+                            </Button>
+                          ) : (
+                            <Badge variant="secondary" className="bg-emerald-100 text-emerald-800">
+                              Paid {o.payment_method ? `(${o.payment_method})` : ""}
+                            </Badge>
+                          ))}
+                      </td>
+                    </tr>
+                  ))}
+                  {outboundLogs.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                        No outbound logs match the selected filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {outboundLogs.length > 0 && (
+                  <tfoot className="bg-muted/40 border-t font-bold">
+                    <tr>
+                      <td colSpan={6} className="py-3 px-4 text-right">
+                        Grand Total (Outside Slab Charges):
+                      </td>
+                      <td className="py-3 px-4 text-right text-amber-700">
+                        Rs. {outboundChargeTotal.toFixed(2)}
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+        )}
+
+        {/* TAB 2: INBOUND */}
+        {tab === "inbound" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">IN Date</th>
+                    <th className="py-3 px-4">Batch / Token</th>
+                    <th className="py-3 px-4">Owner</th>
+                    <th className="py-3 px-4">Item</th>
+                    <th className="py-3 px-4">Room / Temp</th>
+                    <th className="py-3 px-4">Remaining / Total</th>
+                    <th className="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border [&_td]:border-slate-200">
+                  {inboundItems.map((i) => (
+                    <tr key={i.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                      <td className="py-3 px-4">{String(i.in_date).slice(0, 10)}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium">{i.batch_code}</div>
+                        {i.token_no && <div className="text-xs text-amber-600">{i.token_no}</div>}
+                      </td>
+                      <td className="py-3 px-4">
+                        {i.owner_type === "internal" ? "Own Store" : i.customer_name || "Outside"}
+                      </td>
+                      <td className="py-3 px-4">{i.item_name}</td>
+                      <td className="py-3 px-4">
+                        {i.storage_location || "—"} <span className="text-xs text-muted-foreground">({i.storage_temp || "—"})</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        {i.remaining_quantity} / {i.quantity} {i.unit}
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge variant={i.status === "out" ? "outline" : "default"}>{i.status}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                  {inboundItems.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                        No inbound items match the selected filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+        )}
+
+        {/* TAB 3: PENDING DUES */}
+        {tab === "dues" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Out Date</th>
+                    <th className="py-3 px-4">Outside Customer</th>
+                    <th className="py-3 px-4">Item / Batch</th>
+                    <th className="py-3 px-4">Days Stored</th>
+                    <th className="py-3 px-4">Gate Pass</th>
+                    <th className="py-3 px-4 text-right">Pending Amount</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border [&_td]:border-slate-200">
+                  {pendingDues.map((p) => (
+                    <tr key={p.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                      <td className="py-3 px-4">{String(p.out_date).slice(0, 10)}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold">{p.customer_name || "—"}</div>
+                        <div className="text-xs text-muted-foreground">{p.customer_phone || ""}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {p.item_name} <span className="text-xs text-muted-foreground">({p.batch_code})</span>
+                      </td>
+                      <td className="py-3 px-4">{p.days_stored} days</td>
+                      <td className="py-3 px-4">{p.pass_no || "—"}</td>
+                      <td className="py-3 px-4 text-right font-bold text-rose-600">
+                        Rs. {Number(p.total_storage_charge || 0).toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <Button size="sm" variant="outline" onClick={() => handleMarkPaid(p.id)} className="gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Mark Paid
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {pendingDues.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                        No pending outside customer dues.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {pendingDues.length > 0 && (
+                  <tfoot className="bg-rose-50/50 border-t font-bold">
+                    <tr>
+                      <td colSpan={5} className="py-3 px-4 text-right">
+                        Total Pending Dues:
+                      </td>
+                      <td className="py-3 px-4 text-right text-rose-700">Rs. {pendingDuesTotal.toFixed(2)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+        )}
+
+        {/* TAB 4: AGING & OVERDUE */}
+        {tab === "aging" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">IN Date</th>
+                    <th className="py-3 px-4">Batch / Item</th>
+                    <th className="py-3 px-4">Owner</th>
+                    <th className="py-3 px-4">Room</th>
+                    <th className="py-3 px-4">Remaining Qty</th>
+                    <th className="py-3 px-4">Days in Cooling</th>
+                    <th className="py-3 px-4">Slab Bucket</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border [&_td]:border-slate-200">
+                  {agingItems.map((a) => (
+                    <tr key={a.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                      <td className="py-3 px-4">{String(a.in_date).slice(0, 10)}</td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium">{a.item_name}</div>
+                        <div className="text-xs text-muted-foreground">{a.batch_code}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        {a.owner_type === "internal" ? "Own Store" : a.customer_name || "Outside"}
+                      </td>
+                      <td className="py-3 px-4">{a.storage_location || "—"}</td>
+                      <td className="py-3 px-4 font-medium">
+                        {a.remaining_quantity} {a.unit}
+                      </td>
+                      <td className="py-3 px-4 font-semibold">{a.days_in_cooling} days</td>
+                      <td className="py-3 px-4">
+                        <Badge
+                          variant={
+                            a.slabBucket === "31+ Days"
+                              ? "destructive"
+                              : a.slabBucket === "16-30 Days"
+                              ? "secondary"
+                              : "default"
+                          }
+                        >
+                          {a.slabBucket}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                  {agingItems.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                        No active items in cooling.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+        )}
+
+        {/* TAB 5: ITEM-WISE SUMMARY */}
+        {tab === "items" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Item Name</th>
+                    <th className="py-3 px-4">Unit</th>
+                    <th className="py-3 px-4">Batches</th>
+                    <th className="py-3 px-4 text-right">Total IN</th>
+                    <th className="py-3 px-4 text-right">Total OUT</th>
+                    <th className="py-3 px-4 text-right">Current Balance</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_td]:border [&_td]:border-slate-200">
+                  {itemSummary.map((r, idx) => (
+                    <tr key={idx} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                      <td className="py-3 px-4 font-semibold">{r.item_name}</td>
+                      <td className="py-3 px-4">{r.unit}</td>
+                      <td className="py-3 px-4">{r.batches}</td>
+                      <td className="py-3 px-4 text-right">{r.total_in.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right">{r.total_out.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-cyan-700">{r.remaining.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                  {itemSummary.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                        No item summary data found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+        )}
+        </div>
+      </div>
+    </WarehouseLayout>
+  );
+}

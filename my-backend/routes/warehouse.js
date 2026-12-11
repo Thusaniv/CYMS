@@ -1,0 +1,62 @@
+const express = require("express");
+const router = express.Router();
+const authMiddleware = require("../middleware/auth");
+const { requirePermission, requireAnyPermission } = require("../middleware/requirePermission");
+const warehouseController = require("../controllers/warehouseController");
+
+router.use(authMiddleware);
+
+router.get("/dashboard", requirePermission("warehouse.dashboard"), warehouseController.getDashboard);
+
+router.get(
+  "/customers",
+  requireAnyPermission(["warehouse.customers", "warehouse.in", "warehouse.reports"]),
+  warehouseController.getCustomers
+);
+router.post(
+  "/customers",
+  requireAnyPermission(["warehouse.customers", "warehouse.in"]),
+  warehouseController.createCustomer
+);
+router.put("/customers/:id", requirePermission("warehouse.customers"), warehouseController.updateCustomer);
+router.delete("/customers/:id", requirePermission("warehouse.customers"), warehouseController.deleteCustomer);
+
+router.get("/slabs", requirePermission("warehouse.slabs"), warehouseController.getSlabs);
+router.post("/slabs", requirePermission("warehouse.slabs"), warehouseController.createSlab);
+router.put("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.updateSlab);
+router.delete("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.deleteSlab);
+router.get("/slabs/preview", requirePermission("warehouse.outbound"), warehouseController.previewSlabCharge);
+
+router.get(
+  "/item-master",
+  requireAnyPermission(["warehouse.item_master", "warehouse.in"]),
+  warehouseController.getItemMaster
+);
+router.post(
+  "/item-master",
+  requireAnyPermission(["warehouse.item_master", "warehouse.in"]),
+  warehouseController.createItemMaster
+);
+router.put("/item-master/:id", requirePermission("warehouse.item_master"), warehouseController.updateItemMaster);
+router.delete("/item-master/:id", requirePermission("warehouse.item_master"), warehouseController.deleteItemMaster);
+
+router.get(
+  "/items",
+  requireAnyPermission(["warehouse.inventory", "warehouse.outbound"]),
+  warehouseController.getItems
+);
+router.post("/items", requirePermission("warehouse.in"), warehouseController.createItem);
+router.put("/items/:id", requirePermission("warehouse.inventory"), warehouseController.updateItem);
+router.delete("/items/:id", requirePermission("warehouse.inventory"), warehouseController.deleteItem);
+
+router.post("/outbound", requirePermission("warehouse.outbound"), warehouseController.processOutbound);
+router.get("/outbound", requireAnyPermission(["warehouse.outbound", "warehouse.reports"]), warehouseController.getOutboundLogs);
+router.patch("/outbound/:id/pay", requireAnyPermission(["warehouse.outbound", "warehouse.reports"]), warehouseController.markOutboundPaid);
+
+router.get("/gate-passes", requirePermission("warehouse.gate_passes"), warehouseController.getGatePasses);
+router.patch("/gate-passes/:id/verify", requirePermission("warehouse.gate_passes"), warehouseController.verifyGatePass);
+router.patch("/gate-passes/:id/cancel", requirePermission("warehouse.gate_passes"), warehouseController.cancelGatePass);
+
+router.get("/reports", requirePermission("warehouse.reports"), warehouseController.getReport);
+
+module.exports = router;

@@ -1,10 +1,27 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../api/axios"
+import { getFirstPermittedPath } from "../lib/permissions";
+
+export const getAvailableSystems = (user) => {
+  if (!user) return { cyms: false, warehouse: false };
+  const cfg = user.systemConfig || { cymsEnabled: true, warehouseEnabled: true };
+  const allowed = user.allowed_systems || "both";
+  return {
+    cyms: cfg.cymsEnabled && (allowed === "both" || allowed === "cyms"),
+    warehouse: cfg.warehouseEnabled && (allowed === "both" || allowed === "warehouse"),
+  };
+};
 
 export const useAuth = () => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => !localStorage.getItem("user"));
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
@@ -16,12 +33,13 @@ export const useAuth = () => {
         return;
       }
 
+      if (localStorage.getItem("user")) {
+        setLoading(false);
+        return;
+      }
+
       try {
-        const res = await axios.get(`/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const res = await axios.get(`/auth/me`);
         setUser(res.data);
         localStorage.setItem("user", JSON.stringify(res.data));
       } catch (err) {
@@ -45,20 +63,28 @@ export const useAuth = () => {
         password,
       });
 
-      const { token } = res.data;
+      const { token, user: loginUser } = res.data;
       localStorage.setItem("token", token);
 
-      const userRes = await axios.get(`/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      let loggedUser = loginUser;
+      if (!loggedUser) {
+        const userRes = await axios.get(`/auth/me`);
+        loggedUser = userRes.data;
+      }
 
-      const loggedUser = userRes.data;
       localStorage.setItem("user", JSON.stringify(loggedUser));
       setUser(loggedUser);
 
-      navigate("/dashboard"); 
+      const available = getAvailableSystems(loggedUser);
+      if (available.cyms && available.warehouse) {
+        navigate("/launcher");
+      } else if (available.warehouse) {
+        navigate(getFirstPermittedPath(loggedUser, "warehouse"));
+      } else if (available.cyms) {
+        navigate(getFirstPermittedPath(loggedUser, "cyms"));
+      } else {
+        navigate("/launcher");
+      }
       return true;
     } catch (err) {
       console.error("Login failed:", err);

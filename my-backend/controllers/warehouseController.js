@@ -1,0 +1,290 @@
+const Warehouse = require("../models/Warehouse");
+const AuditLog = require("../models/AuditLog");
+
+exports.getDashboard = async (req, res) => {
+  try {
+    const stats = await Warehouse.getDashboardStats();
+    res.json(stats);
+  } catch (err) {
+    console.error("WAREHOUSE DASHBOARD ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getCustomers = async (req, res) => {
+  try {
+    const customers = await Warehouse.getCustomers();
+    res.json(customers);
+  } catch (err) {
+    console.error("GET WH CUSTOMERS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createCustomer = async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ message: "Customer name is required" });
+    const id = await Warehouse.createCustomer(req.body);
+    res.status(201).json({ id, message: "Customer created" });
+  } catch (err) {
+    console.error("CREATE WH CUSTOMER ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateCustomer = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateCustomer(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Customer not found" });
+    res.json({ message: "Customer updated" });
+  } catch (err) {
+    console.error("UPDATE WH CUSTOMER ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteCustomer = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteCustomer(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Customer not found" });
+    res.json({ message: "Customer deleted" });
+  } catch (err) {
+    console.error("DELETE WH CUSTOMER ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getSlabs = async (req, res) => {
+  try {
+    const slabs = await Warehouse.getSlabs();
+    res.json(slabs);
+  } catch (err) {
+    console.error("GET SLABS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createSlab = async (req, res) => {
+  try {
+    const id = await Warehouse.createSlab(req.body);
+    res.status(201).json({ id, message: "Slab created" });
+  } catch (err) {
+    console.error("CREATE SLAB ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateSlab = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateSlab(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Slab not found" });
+    res.json({ message: "Slab updated" });
+  } catch (err) {
+    console.error("UPDATE SLAB ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteSlab = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteSlab(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Slab not found" });
+    res.json({ message: "Slab deleted" });
+  } catch (err) {
+    console.error("DELETE SLAB ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.previewSlabCharge = async (req, res) => {
+  try {
+    const { inDate, outDate, quantity } = req.query;
+    if (!inDate || !outDate) {
+      return res.status(400).json({ message: "inDate and outDate are required" });
+    }
+    const calc = await Warehouse.calculateSlabCharge(inDate, outDate, quantity || 1);
+    res.json(calc);
+  } catch (err) {
+    console.error("PREVIEW SLAB ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getItemMaster = async (req, res) => {
+  try {
+    const items = await Warehouse.getItemMaster();
+    res.json(items);
+  } catch (err) {
+    console.error("GET ITEM MASTER ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createItemMaster = async (req, res) => {
+  try {
+    if (!req.body.item_name) {
+      return res.status(400).json({ message: "Item name is required" });
+    }
+    const result = await Warehouse.createItemMaster(req.body);
+    res.status(201).json(result);
+  } catch (err) {
+    console.error("CREATE ITEM MASTER ERROR:", err);
+    res.status(400).json({ message: err.message || "Failed to create item master" });
+  }
+};
+
+exports.updateItemMaster = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateItemMaster(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Item not found" });
+    res.json({ message: "Item master updated" });
+  } catch (err) {
+    console.error("UPDATE ITEM MASTER ERROR:", err);
+    res.status(400).json({ message: err.message || "Failed to update item master" });
+  }
+};
+
+exports.deleteItemMaster = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteItemMaster(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Item not found" });
+    res.json({ message: "Item master deleted" });
+  } catch (err) {
+    console.error("DELETE ITEM MASTER ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getItems = async (req, res) => {
+  try {
+    const items = await Warehouse.getItems(req.query);
+    res.json(items);
+  } catch (err) {
+    console.error("GET ITEMS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createItem = async (req, res) => {
+  try {
+    if (!req.body.item_name || !req.body.in_date) {
+      return res.status(400).json({ message: "Item name and IN date are required" });
+    }
+    const result = await Warehouse.createItem(req.body);
+    await AuditLog.log(
+      req,
+      "warehouse",
+      "COOLING_IN",
+      `Batch ${result.batch_code} (${req.body.item_name}, qty: ${req.body.quantity} ${req.body.unit || "boxes"}, owner: ${req.body.owner_type || "internal"})`
+    );
+    res.status(201).json(result);
+  } catch (err) {
+    console.error("CREATE ITEM ERROR:", err);
+    res.status(500).json({ message: err.message || "Server error" });
+  }
+};
+
+exports.updateItem = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateItem(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Item not found" });
+    res.json({ message: "Item updated" });
+  } catch (err) {
+    console.error("UPDATE ITEM ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteItem = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteItem(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Item not found" });
+    res.json({ message: "Item deleted" });
+  } catch (err) {
+    console.error("DELETE ITEM ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.processOutbound = async (req, res) => {
+  try {
+    const result = await Warehouse.processOutbound(req.body);
+    await AuditLog.log(
+      req,
+      "warehouse",
+      `OUTBOUND_${String(req.body.outbound_path || "").toUpperCase()}`,
+      `Item #${req.body.item_id}, qty: ${req.body.quantity_out}, pass: ${result.passNo || "N/A"}, charge: Rs.${result.totalCharge || 0}`
+    );
+    res.status(201).json(result);
+  } catch (err) {
+    console.error("OUTBOUND ERROR:", err);
+    res.status(400).json({ message: err.message || "Outbound failed" });
+  }
+};
+
+exports.markOutboundPaid = async (req, res) => {
+  try {
+    const ok = await Warehouse.markOutboundPaid(req.params.id, req.body?.payment_method);
+    if (!ok) return res.status(404).json({ message: "Outbound log not found" });
+    await AuditLog.log(req, "warehouse", "MARK_OUTBOUND_PAID", `Outbound log #${req.params.id} marked Paid`);
+    res.json({ message: "Payment marked as paid" });
+  } catch (err) {
+    console.error("MARK OUTBOUND PAID ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getOutboundLogs = async (req, res) => {
+  try {
+    const logs = await Warehouse.getOutboundLogs();
+    res.json(logs);
+  } catch (err) {
+    console.error("GET OUTBOUND LOGS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getGatePasses = async (req, res) => {
+  try {
+    const passes = await Warehouse.getGatePasses();
+    res.json(passes);
+  } catch (err) {
+    console.error("GET GATE PASSES ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.verifyGatePass = async (req, res) => {
+  try {
+    const ok = await Warehouse.verifyGatePass(req.params.id);
+    if (!ok) return res.status(400).json({ message: "Gate pass not active or not found" });
+    await AuditLog.log(req, "warehouse", "GATE_PASS_VERIFIED", `Gate pass #${req.params.id} verified/exited`);
+    res.json({ message: "Gate pass verified and marked as used" });
+  } catch (err) {
+    console.error("VERIFY GATE PASS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.cancelGatePass = async (req, res) => {
+  try {
+    const ok = await Warehouse.cancelGatePass(req.params.id);
+    if (!ok) return res.status(400).json({ message: "Gate pass not active or not found" });
+    await AuditLog.log(req, "warehouse", "GATE_PASS_CANCELLED", `Gate pass #${req.params.id} cancelled`);
+    res.json({ message: "Gate pass cancelled" });
+  } catch (err) {
+    console.error("CANCEL GATE PASS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getReport = async (req, res) => {
+  try {
+    const report = await Warehouse.getReport(req.query);
+    res.json(report);
+  } catch (err) {
+    console.error("GET WAREHOUSE REPORT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
