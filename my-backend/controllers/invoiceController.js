@@ -113,6 +113,19 @@ exports.markAsPaid = async (req, res) => {
     }
 };
 
+exports.deleteRelated = async (req, res) => {
+    try {
+        const { scope } = req.body;
+        if (!["invoice", "invoice_out", "all"].includes(scope)) return res.status(400).json({ message: "Invalid deletion option" });
+        await Invoice.deleteRelated(req.params.id, scope);
+        res.json({ message: "Selected records deleted successfully" });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ message: error.message });
+        console.error("DELETE RELATED INVOICE ERROR:", error);
+        res.status(500).json({ message: "Failed to delete selected records" });
+    }
+};
+
 exports.deleteInvoice = async (req, res) => {
     try {
         const invoice = await Invoice.getById(req.params.id);

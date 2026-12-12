@@ -153,6 +153,39 @@ class Invoice {
         return result.affectedRows > 0;
     }
 
+    static async deleteRelated(id, scope) {
+        const connection = await db.getConnection();
+        try {
+            await connection.beginTransaction();
+            const [invoices] = await connection.query("SELECT id, container_id, status FROM invoices WHERE id = ? FOR UPDATE", [id]);
+            if (!invoices.length) { const err = new Error("Invoice not found"); err.status = 404; throw err; }
+            const invoice = invoices[0];
+            if (invoice.status === "paid") { const err = new Error("Cannot delete a paid invoice"); err.status = 400; throw err; }
+            const [containers] = await connection.query("SELECT id, is_out FROM containers WHERE id = ? FOR UPDATE", [invoice.container_id]);
+            if (!containers.length) { const err = new Error("Associated container not found"); err.status = 404; throw err; }
+            if (scope !== "invoice") {
+                if (Number(containers[0].is_out) !== 1) { const err = new Error("This container has no OUT record to remove"); err.status = 409; throw err; }
+                const [otherInvoices] = await connection.query("SELECT id FROM invoices WHERE container_id = ? AND id <> ? LIMIT 1", [invoice.container_id, id]);
+                if (otherInvoices.length) { const err = new Error("Other invoices are linked to this container; remove them first"); err.status = 409; throw err; }
+                if (scope === "all") {
+                    const [pluggings] = await connection.query("SELECT id FROM pluggings WHERE container_id = ? LIMIT 1", [invoice.container_id]);
+                    if (pluggings.length) { const err = new Error("Container has plugging records; remove those records first"); err.status = 409; throw err; }
+                }
+            }
+            await connection.query("UPDATE pluggings SET invoice_id = NULL WHERE container_id = ? AND invoice_id = ?", [invoice.container_id, id]);
+            await connection.query("DELETE FROM invoices WHERE id = ?", [id]);
+            if (scope === "invoice_out") {
+                await connection.query("UPDATE containers SET out_date = NULL, out_time = NULL, out_vehicle_no = NULL, is_out = 0 WHERE id = ?", [invoice.container_id]);
+            } else if (scope === "all") {
+                await connection.query("DELETE FROM containers WHERE id = ?", [invoice.container_id]);
+            }
+            await connection.commit();
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally { connection.release(); }
+    }
+
     static async delete(id) {
         // First, unlink pluggings
         const invoice = await this.getById(id);

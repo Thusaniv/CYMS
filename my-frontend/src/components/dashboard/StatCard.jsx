@@ -36,9 +36,14 @@ export function StatCard({
         variantStyles[variant]
       )}
     >
-      <div className="flex items-start justify-between">
-        <div className="space-y-1">
+      <div className="dashboard-card-content">
+        <div className="dashboard-card-heading">
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          <div className={cn("dashboard-card-icon p-3 rounded-xl", iconStyles[variant])}>
+            <Icon className="w-5 h-5" />
+          </div>
+        </div>
+        <div className="dashboard-card-details space-y-1">
           <div className="flex items-baseline gap-2">
             <h3 className="text-2xl font-bold tracking-tight text-foreground">
               {value}
@@ -57,9 +62,6 @@ export function StatCard({
           {subtitle && (
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           )}
-        </div>
-        <div className={cn("p-3 rounded-xl", iconStyles[variant])}>
-          <Icon className="w-5 h-5" />
         </div>
       </div>
     </motion.div>

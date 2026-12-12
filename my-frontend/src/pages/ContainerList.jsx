@@ -76,7 +76,7 @@ const ContainerList = () => {
       if (error.response?.status === 400) {
         toast({ 
           title: "Cannot Delete", 
-          description: "Container has an associated invoice and cannot be deleted.",
+          description: error.response?.data?.message || "Container cannot be deleted.",
           variant: "destructive"
         });
       } else {

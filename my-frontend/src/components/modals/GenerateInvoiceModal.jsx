@@ -4,6 +4,7 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
+    DialogDescription,
     DialogFooter,
 } from "../ui/dialog";
 import { Button } from "../ui/button";
@@ -137,13 +138,14 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[450px]">
-                <DialogHeader>
+            <DialogContent onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }} className="cooling-in-modal inventory-edit-modal cyms-in-modal cyms-invoice-modal">
+                <DialogHeader className="cooling-form-header">
                     <DialogTitle>{isUpdateMode ? "Update Invoice" : "Generate Invoice"}</DialogTitle>
+                    <DialogDescription>Review the container and billing details.</DialogDescription>
                 </DialogHeader>
 
-                <div className="space-y-4">
-                    <div className="p-3 border rounded-md bg-muted/50">
+                <div className="cyms-invoice-modal-body">
+                    <div className="cyms-invoice-info">
                         <div className="flex justify-between mb-2">
                             <span className="text-sm font-medium">Container</span>
                             <span className="text-sm">{container.containerNo}</span>
@@ -154,7 +156,7 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                         </div>
                         <div className="flex justify-between">
                             <span className="text-sm font-medium">Size</span>
-                            <span className="text-sm">{container.size}ft</span>
+                            <span className="text-sm">{container.size || "—"}</span>
                         </div>
                         {isUpdateMode && (
                             <div className="flex justify-between pt-2 mt-2 border-t border-dashed">
@@ -164,17 +166,18 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                         )}
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="cyms-invoice-fields space-y-4">
                         <div className="flex items-center justify-between">
                             <Label>Days Stayed</Label>
                             <span className="font-mono text-lg">{container.daysStayed || 1}</span>
                         </div>
 
                         <div className="flex items-center justify-between">
-                            <Label>Rate per Day</Label>
+                            <Label htmlFor="invoice-rate">Rate per Day</Label>
                             <div className="flex items-center gap-2">
                                 <span className="text-sm text-muted-foreground">{currency}</span>
                                 <Input
+                                    id="invoice-rate"
                                     className="w-32 text-right h-9"
                                     type="number"
                                     value={form.ratePerDay}
@@ -195,10 +198,11 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                         <Separator />
 
                         <div className="flex items-center justify-between">
-                            <Label>Ground Rent</Label>
+                            <Label htmlFor="invoice-ground-rent">Ground Rent</Label>
                             <div className="flex items-center gap-2">
                                 <span className="text-sm text-muted-foreground">{currency}</span>
                                 <Input
+                                    id="invoice-ground-rent"
                                     className="w-32 text-right h-9"
                                     type="number"
                                     value={form.groundRent}
@@ -215,10 +219,11 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
                         </div>
 
                         <div className="flex items-center justify-between">
-                            <Label>Plugging Charges</Label>
+                            <Label htmlFor="invoice-plugging">Plugging Charges</Label>
                             <div className="flex items-center gap-2">
                                 <span className="text-sm text-muted-foreground">{currency}</span>
                                 <Input
+                                    id="invoice-plugging"
                                     className="w-32 text-right h-9"
                                     type="number"
                                     value={form.pluggingCharges}
@@ -229,19 +234,19 @@ const GenerateInvoiceModal = ({ open, onOpenChange, container, onInvoiceGenerate
 
                         <Separator className="my-4" />
 
-                        <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-muted/30">
+                        <div className="cyms-invoice-total flex items-center justify-between px-4 py-3 rounded-lg bg-muted/30">
                             <span className="text-lg font-bold">Total Amount</span>
-                            <span className="text-xl font-bold text-primary">
+                            <span className="cyms-invoice-total-value text-xl font-bold text-primary">
                                 {currency} {form.total.toLocaleString()}
                             </span>
                         </div>
                     </div>
 
-                    <DialogFooter className="mt-6">
+                    <DialogFooter className="cyms-invoice-actions">
                         <Button variant="outline" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>
-                        <Button onClick={handleGenerate} disabled={loading}>
+                        <Button className="cyms-invoice-save" onClick={handleGenerate} disabled={loading}>
                             {loading
                                 ? (isUpdateMode ? "Updating..." : "Generating...")
                                 : (isUpdateMode ? "Update Invoice" : "Generate Invoice")
