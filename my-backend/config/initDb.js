@@ -272,6 +272,12 @@ async function initDb() {
     await ensureColumn("print_templates", "orientation", "ENUM('portrait', 'landscape') NOT NULL DEFAULT 'portrait'");
     await ensureColumn("print_templates", "preprinted_mode", "TINYINT(1) NOT NULL DEFAULT 0");
     await ensureColumn("print_templates", "bg_image", "LONGTEXT NULL");
+    await ensureColumn("print_templates", "doc_type", "VARCHAR(60) NULL");
+    await ensureColumn("print_templates", "is_default", "TINYINT(1) NOT NULL DEFAULT 1");
+
+    await db.query(
+      "UPDATE print_templates SET doc_type = template_key WHERE doc_type IS NULL"
+    );
 
     const [ptCount] = await db.query("SELECT COUNT(*) AS count FROM print_templates");
     if (ptCount[0].count === 0) {

@@ -1,6 +1,8 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Banknote,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -257,23 +259,62 @@ export default function WarehouseOutbound() {
                             title={
                               record.pass_no
                                 ? "Print gate pass"
-                                : "No gate pass available"
+                                : "Print transfer slip"
                             }
                             aria-label={`Print gate pass for ${record.batch_code}`}
-                            disabled={!record.pass_no}
                             onClick={() =>
                               printGatePassSlip({
                                 ...record,
+                                pass_no: record.pass_no || record.batch_code,
+                                pass_type:
+                                  record.outbound_path === "direct_to_store"
+                                    ? "out_store"
+                                    : record.outbound_path === "store_invoice_pickup"
+                                    ? "out_invoice"
+                                    : "out_outside",
+                                customer_name: record.customer_name || "Own Store",
                                 quantity_moved: record.quantity_out,
-                                status: record.gate_status,
+                                status: record.gate_status || "active",
                                 invoice_ref: record.invoice_no,
                                 slab_amount: record.total_storage_charge,
                                 slab_days: record.days_stored,
+                                issued_at: record.out_date,
                               })
                             }
                           >
                             <Printer size={15} />
                           </button>
+                          {record.gate_pass_id && record.gate_status === "active" && (
+                            <button
+                              type="button"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-emerald-600 hover:bg-emerald-50"
+                              title="Verify gate exit"
+                              aria-label={`Verify gate exit for ${record.batch_code}`}
+                              onClick={async () => {
+                                await api.patch(`/warehouse/gate-passes/${record.gate_pass_id}/verify`);
+                                load();
+                              }}
+                            >
+                              <CheckCircle2 size={15} />
+                            </button>
+                          )}
+                          {record.outbound_path === "outside_customer_pickup" &&
+                            record.payment_status === "pending" && (
+                              <button
+                                type="button"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-amber-600 hover:bg-amber-50"
+                                title="Mark paid (Cash)"
+                                aria-label={`Mark paid for ${record.batch_code}`}
+                                onClick={async () => {
+                                  await api.patch(`/warehouse/outbound/${record.id}/pay`, {
+                                    payment_method: "Cash",
+                                  });
+                                  load();
+                                }}
+                              >
+                                <Banknote size={15} />
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>

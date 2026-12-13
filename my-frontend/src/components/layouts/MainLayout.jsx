@@ -9,7 +9,7 @@ export function MainLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50/90 via-slate-100 to-blue-50/80">
       <div className="sticky top-0 z-30 flex items-center p-4 border-b lg:hidden bg-background">
         <Button variant="ghost" size="icon" onClick={() => setMobileOpen(!mobileOpen)} className="mr-2">
           <Menu className="w-6 h-6" />

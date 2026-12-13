@@ -1,4 +1,4 @@
-﻿const db = require("../config/db");
+const db = require("../config/db");
 const NumberSeries = require("./NumberSeries");
 
 const generateCode = (prefix) => {
@@ -349,12 +349,38 @@ class Warehouse {
     return { id: itemId, batch_code: batchCode, token_no: tokenNo, gatePass };
   }
 
-  static async updateItem(id, { storage_location, storage_temp, expected_out_date, notes }) {
+  static async updateItem(id, data) {
+    const existing = await this.getItemById(id);
+    if (!existing) return false;
+
+    const newQty =
+      data.quantity !== undefined && data.quantity !== ""
+        ? Number(data.quantity)
+        : Number(existing.quantity);
+    const alreadyOut = Number(existing.quantity) - Number(existing.remaining_quantity);
+    const newRemaining = Math.max(0, newQty - alreadyOut);
+
     const [res] = await db.query(
       `UPDATE warehouse_items
-       SET storage_location = ?, storage_temp = ?, expected_out_date = ?, notes = ?
+       SET item_name = ?, category = ?, quantity = ?, remaining_quantity = ?, unit = ?,
+           in_date = ?, storage_location = ?, storage_temp = ?, expected_out_date = ?,
+           lorry_no = ?, driver_name = ?, notes = ?
        WHERE id = ?`,
-      [storage_location || null, storage_temp || null, expected_out_date || null, notes || null, id]
+      [
+        data.item_name ?? existing.item_name,
+        data.category !== undefined ? data.category || null : existing.category,
+        newQty,
+        newRemaining,
+        data.unit || existing.unit,
+        data.in_date ? String(data.in_date).slice(0, 10) : existing.in_date,
+        data.storage_location !== undefined ? data.storage_location || null : existing.storage_location,
+        data.storage_temp !== undefined ? data.storage_temp || null : existing.storage_temp,
+        data.expected_out_date !== undefined ? data.expected_out_date || null : existing.expected_out_date,
+        data.lorry_no !== undefined ? data.lorry_no || null : existing.lorry_no,
+        data.driver_name !== undefined ? data.driver_name || null : existing.driver_name,
+        data.notes !== undefined ? data.notes || null : existing.notes,
+        id,
+      ]
     );
     return res.affectedRows > 0;
   }

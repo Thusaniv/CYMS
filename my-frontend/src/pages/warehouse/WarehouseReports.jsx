@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
@@ -556,6 +556,7 @@ export default function WarehouseReports() {
                     <th className="py-3 px-4">Room / Temp</th>
                     <th className="py-3 px-4">Remaining / Total</th>
                     <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
@@ -579,11 +580,36 @@ export default function WarehouseReports() {
                       <td className="py-3 px-4">
                         <span className={`warehouse-report-status ${i.status === "out" ? "warehouse-report-status-complete" : ""}`}>{i.status === "in_store" ? "In Cooling" : i.status === "partial_out" ? "Partial Out" : i.status === "out" ? "Completed Out" : i.status}</span>
                       </td>
+                      <td className="py-3 px-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title="Print token / batch slip"
+                          onClick={() =>
+                            printGatePassSlip({
+                              pass_no: i.token_no || i.batch_code,
+                              pass_type: "in",
+                              batch_code: i.batch_code,
+                              item_name: i.item_name,
+                              quantity_moved: i.quantity,
+                              unit: i.unit,
+                              customer_name: i.customer_name || "Own Store",
+                              customer_phone: i.customer_phone,
+                              lorry_no: i.lorry_no,
+                              person_name: i.driver_name || "Storekeeper",
+                              issued_at: i.in_date,
+                              status: i.status,
+                            })
+                          }
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                   {inboundItems.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
                         No inbound items match the selected filters.
                       </td>
                     </tr>

@@ -1,4 +1,4 @@
-﻿const Warehouse = require("../models/Warehouse");
+const Warehouse = require("../models/Warehouse");
 const AuditLog = require("../models/AuditLog");
 const NumberSeries = require("../models/NumberSeries");
 const PrintConfig = require("../models/PrintConfig");
@@ -366,6 +366,39 @@ exports.updatePrintTemplate = async (req, res) => {
     res.json({ message: "Print template saved" });
   } catch (err) {
     console.error("UPDATE PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createPrintTemplate = async (req, res) => {
+  try {
+    const created = await PrintConfig.createTemplate(req.body);
+    await AuditLog.log(req, "warehouse", "CREATE_PRINT_TEMPLATE", `Created print template ${created.template_key}`);
+    res.status(201).json(created);
+  } catch (err) {
+    console.error("CREATE PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.setDefaultPrintTemplate = async (req, res) => {
+  try {
+    const ok = await PrintConfig.setDefaultTemplate(req.params.key);
+    if (!ok) return res.status(404).json({ message: "Print template not found" });
+    res.json({ message: "Default print template updated" });
+  } catch (err) {
+    console.error("SET DEFAULT PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deletePrintTemplate = async (req, res) => {
+  try {
+    const ok = await PrintConfig.deleteTemplate(req.params.key);
+    if (!ok) return res.status(400).json({ message: "Cannot delete default or missing template" });
+    res.json({ message: "Print template deleted" });
+  } catch (err) {
+    console.error("DELETE PRINT TEMPLATE ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

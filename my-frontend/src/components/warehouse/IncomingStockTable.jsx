@@ -6,9 +6,11 @@ import {
   Eye,
   Home,
   Package,
+  Pencil,
   Printer,
   Search,
   CheckCircle2,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -24,7 +26,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 
-export default function IncomingStockTable({ refreshKey, action }) {
+export default function IncomingStockTable({ refreshKey, action, onEdit }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -244,9 +246,32 @@ export default function IncomingStockTable({ refreshKey, action }) {
                       </div>
                     </td>
                     <td className={cell}>
-                      <span className="inline-flex min-w-20 items-center justify-center rounded-md border border-slate-200 px-3 py-1 text-center text-xs capitalize">
-                        {item.gate_status || "No pass"}
-                      </span>
+                      {(() => {
+                        const s = item.gate_status;
+                        const label =
+                          s === "active"
+                            ? "Waiting at Gate"
+                            : s === "used"
+                            ? "Gate Cleared"
+                            : s === "cancelled"
+                            ? "Cancelled"
+                            : "Own Store (No Pass)";
+                        const style =
+                          s === "active"
+                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                            : s === "used"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : s === "cancelled"
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600";
+                        return (
+                          <span
+                            className={`inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-center text-xs font-medium whitespace-nowrap ${style}`}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className={cell}>
                       <div className="flex items-center gap-2">
@@ -261,22 +286,49 @@ export default function IncomingStockTable({ refreshKey, action }) {
                         </button>
                         <button
                           type="button"
-                          title={
-                            item.pass_no
-                              ? "Print token"
-                              : "No entry pass available"
-                          }
+                          title="Edit details"
+                          aria-label={`Edit ${item.batch_code}`}
+                          onClick={() => onEdit?.(item)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-violet-50 hover:text-violet-600"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          title={item.pass_no ? "Print token" : "Print store slip"}
                           aria-label={`Print token for ${item.batch_code}`}
-                          disabled={!item.pass_no}
                           onClick={() =>
                             printGatePassSlip({
                               ...item,
-                              status: item.gate_status,
+                              pass_no: item.pass_no || item.token_no || item.batch_code,
+                              pass_type: "in",
+                              quantity_moved: item.quantity,
+                              customer_name: item.customer_name || "Own Store",
+                              person_name: item.driver_name || "Storekeeper",
+                              issued_at: item.in_date,
+                              status: item.gate_status || "active",
                             })
                           }
                           className={iconButton}
                         >
                           <Printer size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete entry"
+                          aria-label={`Delete ${item.batch_code}`}
+                          onClick={async () => {
+                            if (!window.confirm(`Delete ${item.item_name} (${item.batch_code})?`)) return;
+                            try {
+                              await api.delete(`/warehouse/items/${item.id}`);
+                              load();
+                            } catch {
+                              setError("Could not delete this item.");
+                            }
+                          }}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>

@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/auth");
 const { requirePermission, requireAnyPermission } = require("../middleware/requirePermission");
@@ -79,6 +79,9 @@ router.get(
   requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound", "warehouse.gate_passes", "warehouse.reports"]),
   warehouseController.getPrintTemplates
 );
+router.post("/print-templates", requirePermission("warehouse.settings"), warehouseController.createPrintTemplate);
 router.put("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.updatePrintTemplate);
+router.patch("/print-templates/:key/default", requirePermission("warehouse.settings"), warehouseController.setDefaultPrintTemplate);
+router.delete("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.deletePrintTemplate);
 
 module.exports = router;

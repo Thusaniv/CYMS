@@ -23,7 +23,24 @@ import {
 } from "lucide-react";
 import { printGatePassSlip } from "../../lib/printGatePass";
 
-export default function CoolingStoreInModal({ onCreated }) {
+const emptyForm = () => ({
+  owner_type: "internal",
+  customer_id: "",
+  item_master_id: "",
+  item_name: "",
+  category: "",
+  quantity: "",
+  unit: "boxes",
+  storage_temp: "-18°C",
+  storage_location: "",
+  in_date: new Date().toISOString().slice(0, 10),
+  expected_out_date: "",
+  lorry_no: "",
+  driver_name: "",
+  notes: "",
+});
+
+export default function CoolingStoreInModal({ onCreated, editingItem = null, onCancelEdit }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
@@ -48,22 +65,29 @@ export default function CoolingStoreInModal({ onCreated }) {
     default_temp: "-18°C",
   });
 
-  const [form, setForm] = useState({
-    owner_type: "internal",
-    customer_id: "",
-    item_master_id: "",
-    item_name: "",
-    category: "",
-    quantity: "",
-    unit: "boxes",
-    storage_temp: "-18°C",
-    storage_location: "",
-    in_date: new Date().toISOString().slice(0, 10),
-    expected_out_date: "",
-    lorry_no: "",
-    driver_name: "",
-    notes: "",
-  });
+  const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    if (editingItem) {
+      setForm({
+        owner_type: editingItem.owner_type || "internal",
+        customer_id: editingItem.customer_id ? String(editingItem.customer_id) : "",
+        item_master_id: editingItem.item_master_id ? String(editingItem.item_master_id) : "",
+        item_name: editingItem.item_name || "",
+        category: editingItem.category || "",
+        quantity: editingItem.quantity ?? "",
+        unit: editingItem.unit || "boxes",
+        storage_temp: editingItem.storage_temp || "-18°C",
+        storage_location: editingItem.storage_location || "",
+        in_date: editingItem.in_date ? String(editingItem.in_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+        expected_out_date: editingItem.expected_out_date ? String(editingItem.expected_out_date).slice(0, 10) : "",
+        lorry_no: editingItem.lorry_no || "",
+        driver_name: editingItem.driver_name || "",
+        notes: editingItem.notes || "",
+      });
+      setOpen(true);
+    }
+  }, [editingItem]);
 
   const loadCustomers = () => {
     api
@@ -164,6 +188,19 @@ export default function CoolingStoreInModal({ onCreated }) {
     setSubmitting(true);
     setCreatedResult(null);
     try {
+      if (editingItem) {
+        await api.put(`/warehouse/items/${editingItem.id}`, form);
+        toast({
+          title: "Updated",
+          description: `Batch ${editingItem.batch_code} updated`,
+        });
+        setForm(emptyForm());
+        setOpen(false);
+        onCancelEdit?.();
+        onCreated?.();
+        return;
+      }
+
       const submittedForm = { ...form };
       const res = await api.post("/warehouse/items", form);
       const selectedCust = customers.find(
@@ -219,18 +256,30 @@ export default function CoolingStoreInModal({ onCreated }) {
       <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
-          if (!submitting) setOpen(nextOpen);
+          if (!submitting) {
+            setOpen(nextOpen);
+            if (!nextOpen) {
+              setForm(emptyForm());
+              onCancelEdit?.();
+            }
+          }
         }}
       >
         <DialogTrigger asChild>
-          <Button className="incoming-register-button gap-2">
+          <Button
+            className="incoming-register-button gap-2"
+            onClick={() => {
+              onCancelEdit?.();
+              setForm(emptyForm());
+            }}
+          >
             <PackagePlus className="h-4 w-4" /> Register Cooling Store IN
           </Button>
         </DialogTrigger>
         <DialogContent className="cooling-in-modal max-h-[90dvh] max-w-4xl gap-0 overflow-y-auto rounded-xl border-[#e1e4e8] bg-white p-0 text-[#1f2937]">
           <DialogHeader className="cooling-form-header">
             <DialogTitle className="text- font-semibold text-[#1f2937]">
-              Register Cooling Store IN
+              {editingItem ? `Edit Cooling Store IN (${editingItem.batch_code})` : "Register Cooling Store IN"}
             </DialogTitle>
             <DialogDescription className="pt5xl-1 text-[13px] text-[#6b7280]">
               Add own store stock or outside customer goods. A batch and cooling
@@ -699,7 +748,7 @@ export default function CoolingStoreInModal({ onCreated }) {
                 disabled={submitting}
                 className="cooling-form-submit w-full h-10 text-[13px] font-semibold text-white shadow-sm"
               >
-                {submitting ? "Saving..." : "Register Cooling Store IN"}
+                {submitting ? "Saving..." : editingItem ? "Save Changes" : "Register Cooling Store IN"}
               </Button>
             </div>
           </form>

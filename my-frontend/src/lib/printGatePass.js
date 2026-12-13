@@ -20,8 +20,30 @@ const PAPER_DIMS = {
   "80mm": { w: 320, h: 620 },
 };
 
+export function parseCustomPaperMm(paperSize) {
+  const m = String(paperSize || "").match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)mm$/i);
+  if (!m) return null;
+  return { wMm: Number(m[1]), hMm: Number(m[2]) };
+}
+
+export function getPaperDimensions(paperSize, orientation = "portrait") {
+  const custom = parseCustomPaperMm(paperSize);
+  const base = custom
+    ? { w: Math.max(150, Math.round(custom.wMm * 3.78)), h: Math.max(150, Math.round(custom.hMm * 3.78)) }
+    : PAPER_DIMS[paperSize] || PAPER_DIMS.A4;
+  const isLandscape = orientation === "landscape" && paperSize !== "80mm";
+  return {
+    w: isLandscape ? base.h : base.w,
+    h: isLandscape ? base.w : base.h,
+  };
+}
+
 export async function printGatePassSlip(pass, overrideTemplate = null) {
   if (!pass) return;
+
+  const win = window.open("", "_blank", "width=950,height=900");
+  if (!win) return;
+  win.document.write("<html><body style='font-family:Arial,sans-serif;padding:24px;'>Loading print slip...</body></html>");
 
   let company = { company_name: "Cooling Warehouse Management" };
   let tpl = overrideTemplate;
@@ -33,14 +55,15 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
     if (results[0]?.data) company = results[0].data;
     if (!tpl && results[1]?.data) {
       const key = passToTemplateKey[pass.pass_type] || "gate_pass_out";
-      tpl = (results[1].data || []).find((t) => t.template_key === key) || null;
+      const allTpls = results[1].data || [];
+      tpl =
+        allTpls.find((t) => (t.doc_type === key || t.template_key === key) && Boolean(t.is_default)) ||
+        allTpls.find((t) => t.doc_type === key || t.template_key === key) ||
+        null;
     }
   } catch {
     // fallback to defaults
   }
-
-  const win = window.open("", "_blank", "width=950,height=900");
-  if (!win) return;
 
   const dt = pass.issued_at ? new Date(pass.issued_at) : new Date();
   const headerTitle = tpl?.header_title || defaultTitles[pass.pass_type] || "WAREHOUSE GATE PASS";
@@ -77,15 +100,26 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
   };
 
   // Visual Drag-and-Drop Layout Renderer
-  if (Array.isArray(tpl?.layout_json) && tpl.layout_json.length > 0) {
+  let visualLayout = tpl?.layout_json;
+  if (typeof visualLayout === "string") {
+    try {
+      visualLayout = JSON.parse(visualLayout);
+    } catch {
+      visualLayout = null;
+    }
+  }
+
+  if (Array.isArray(visualLayout) && visualLayout.length > 0) {
     const pSize = tpl.paper_size || "A5";
     const orient = tpl.orientation || "landscape";
-    const base = PAPER_DIMS[pSize] || PAPER_DIMS.A4;
-    const w = orient === "landscape" && pSize !== "80mm" ? base.h : base.w;
-    const h = orient === "landscape" && pSize !== "80mm" ? base.w : base.h;
+    const { w, h } = getPaperDimensions(pSize, orient);
+    const customMm = parseCustomPaperMm(pSize);
+    const pageRule = customMm
+      ? `@page { size: ${orient === "landscape" ? `${customMm.hMm}mm ${customMm.wMm}mm` : `${customMm.wMm}mm ${customMm.hMm}mm`}; margin: 0; }`
+      : "";
     const isPreprinted = Boolean(tpl.preprinted_mode);
 
-    const elsHtml = tpl.layout_json
+    const elsHtml = visualLayout
       .filter((el) => !(isPreprinted && el.hideOnPreprinted))
       .map((el) => {
         const style = `position:absolute;left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px;font-size:${el.fontSize || 12}px;font-weight:${el.bold ? 700 : 400};text-align:${el.align || "left"};color:${el.color || "#0f172a"};${
@@ -138,12 +172,14 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
       })
       .join("");
 
+    win.document.open();
     win.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
           <title>${pass.pass_no} - Print</title>
           <style>
+            ${pageRule}
             body { margin: 0; padding: 16px; font-family: Arial, sans-serif; background: #f8fafc; }
             .sheet { position: relative; width: ${w}px; height: ${h}px; background: #fff; margin: 0 auto; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
             @media print { body { padding: 0; background: #fff; } .sheet { box-shadow: none; } }
@@ -173,6 +209,7 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
   const footerHtml = replaceTokens(tpl?.footer_html || "");
   const contactLine = [company.phone, company.email, company.website].filter(Boolean).join(" • ");
 
+  win.document.open();
   win.document.write(`
     <!DOCTYPE html>
     <html>

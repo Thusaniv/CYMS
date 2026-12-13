@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../api/axios";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../hooks/use-toast";
-import { printGatePassSlip } from "../../lib/printGatePass";
+import { printGatePassSlip, getPaperDimensions, parseCustomPaperMm } from "../../lib/printGatePass";
 import {
   ArrowLeft,
   Save,
@@ -23,12 +23,6 @@ import {
   Image as ImageIcon,
   RotateCcw,
 } from "lucide-react";
-
-const PAPER_DIMS = {
-  A4: { w: 794, h: 1123 },
-  A5: { w: 560, h: 794 },
-  "80mm": { w: 320, h: 620 },
-};
 
 const TAG_GROUPS = {
   "Business & Company": [
@@ -79,6 +73,8 @@ const getStarterLayout = () => [
 
 export default function VisualPrintDesigner() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTemplate = searchParams.get("template");
   const { toast } = useToast();
 
   const [templates, setTemplates] = useState([]);
@@ -108,7 +104,10 @@ export default function VisualPrintDesigner() {
         setTemplates(list);
         setCompany(compRes.data || {});
         if (list.length > 0) {
-          const initial = list.find((t) => t.template_key === "gate_pass_out") || list[0];
+          const initial =
+            (requestedTemplate && list.find((t) => t.template_key === requestedTemplate)) ||
+            list.find((t) => t.template_key === "gate_pass_in") ||
+            list[0];
           loadTemplateIntoState(initial);
         }
       })
@@ -135,9 +134,9 @@ export default function VisualPrintDesigner() {
     if (found) loadTemplateIntoState(found);
   };
 
-  const baseDim = PAPER_DIMS[paperSize] || PAPER_DIMS.A4;
-  const canvasW = orientation === "landscape" && paperSize !== "80mm" ? baseDim.h : baseDim.w;
-  const canvasH = orientation === "landscape" && paperSize !== "80mm" ? baseDim.w : baseDim.h;
+  const { w: canvasW, h: canvasH } = getPaperDimensions(paperSize, orientation);
+  const customMm = parseCustomPaperMm(paperSize);
+  const isCustomPaper = Boolean(customMm) || !["A4", "A5", "80mm"].includes(paperSize);
 
   const snapVal = (v) => (snap ? Math.round(v / 10) * 10 : Math.round(v));
 
@@ -257,7 +256,10 @@ export default function VisualPrintDesigner() {
       setTemplates((prev) =>
         prev.map((t) => (t.template_key === selectedKey ? payload : t))
       );
-      toast({ title: "Template Saved", description: "Visual layout saved successfully" });
+      toast({
+        title: "Template Saved",
+        description: `${currentTpl.title} saved (${elements.length} elements)`,
+      });
     } catch {
       toast({ title: "Error", description: "Failed to save template", variant: "destructive" });
     } finally {
@@ -336,13 +338,48 @@ export default function VisualPrintDesigner() {
 
           <select
             className="h-8 rounded-md bg-slate-800 border border-slate-700 text-xs px-2.5 text-white"
-            value={paperSize}
-            onChange={(e) => setPaperSize(e.target.value)}
+            value={isCustomPaper ? "Custom" : paperSize}
+            onChange={(e) => {
+              const val = e.target.value;
+              setPaperSize(val === "Custom" ? "210x148mm" : val);
+            }}
           >
             <option value="A4">A4 Full Sheet</option>
             <option value="A5">A5 (Half Sheet)</option>
             <option value="80mm">80mm Thermal</option>
+            <option value="Custom">Custom (mm)</option>
           </select>
+
+          {isCustomPaper && (
+            <div className="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-md px-2 h-8 text-xs">
+              <input
+                type="number"
+                min={40}
+                max={1000}
+                className="w-12 bg-transparent text-white text-center outline-none"
+                value={customMm?.wMm || 210}
+                onChange={(e) => {
+                  const wMm = Math.max(40, Math.min(1000, Number(e.target.value) || 40));
+                  setPaperSize(`${wMm}x${customMm?.hMm || 148}mm`);
+                }}
+                title="Custom Width (mm)"
+              />
+              <span className="text-slate-400">×</span>
+              <input
+                type="number"
+                min={40}
+                max={1000}
+                className="w-12 bg-transparent text-white text-center outline-none"
+                value={customMm?.hMm || 148}
+                onChange={(e) => {
+                  const hMm = Math.max(40, Math.min(1000, Number(e.target.value) || 40));
+                  setPaperSize(`${customMm?.wMm || 210}x${hMm}mm`);
+                }}
+                title="Custom Height (mm)"
+              />
+              <span className="text-slate-400">mm</span>
+            </div>
+          )}
 
           {paperSize !== "80mm" && (
             <Button

@@ -1,62 +1,36 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
 import api from "../../api/axios";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../hooks/use-toast";
 import {
-  Settings2,
   Save,
   Building2,
-  FileText,
+  LayoutTemplate,
   Hash,
-  Bold,
-  Italic,
-  Underline,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  List,
   Upload,
   Trash2,
-  Eye,
+  Home,
+  ChevronRight,
+  Plus,
+  Star,
+  Pencil,
+  X,
 } from "lucide-react";
 
-const PLACEHOLDERS = [
-  { key: "{{company_name}}", label: "Company Name" },
-  { key: "{{pass_no}}", label: "Pass / Token No" },
-  { key: "{{date}}", label: "Date & Time" },
-  { key: "{{batch_code}}", label: "Batch Code" },
-  { key: "{{item_name}}", label: "Item Name" },
-  { key: "{{quantity}}", label: "Quantity" },
-  { key: "{{customer_name}}", label: "Customer" },
-  { key: "{{customer_phone}}", label: "Customer Phone" },
-  { key: "{{invoice_ref}}", label: "Invoice Ref" },
-  { key: "{{lorry_no}}", label: "Lorry No" },
-  { key: "{{person_name}}", label: "Driver / Person" },
-  { key: "{{person_id_no}}", label: "NIC / ID No" },
-  { key: "{{days_stored}}", label: "Days Stored" },
-  { key: "{{total_charge}}", label: "Total Charge" },
+const DOC_TYPE_OPTIONS = [
+  { value: "gate_pass_in", label: "Cooling Store IN Token" },
+  { value: "gate_pass_out", label: "Outbound Gate Pass (Path 1 & 2)" },
+  { value: "path3_receipt", label: "Customer Release Receipt (Path 3)" },
 ];
 
-const SAMPLE_DATA = {
-  "{{company_name}}": "ABC Cold Storage (Pvt) Ltd",
-  "{{pass_no}}": "GP-202612-0001",
-  "{{date}}": new Date().toLocaleString(),
-  "{{batch_code}}": "WH-202612-0005",
-  "{{item_name}}": "Frozen Tuna",
-  "{{quantity}}": "50 boxes",
-  "{{customer_name}}": "Ocean Fresh Exports",
-  "{{customer_phone}}": "077-1234567",
-  "{{invoice_ref}}": "INV-STORE-1024",
-  "{{lorry_no}}": "WP-LH-4521",
-  "{{person_name}}": "Kamal Perera",
-  "{{person_id_no}}": "901234567V",
-  "{{days_stored}}": "18",
-  "{{total_charge}}": "13,500.00",
+const DOC_TYPE_LABELS = {
+  gate_pass_in: "Cooling Store IN Token",
+  gate_pass_out: "Outbound Gate Pass (Path 1 & 2)",
+  path3_receipt: "Customer Release Receipt (Path 3)",
 };
 
 const getNumberPreview = (s) => {
@@ -72,18 +46,6 @@ const getNumberPreview = (s) => {
   const padded = String(Number(s.next_number || 1)).padStart(Number(s.digits || 4), "0");
   const mid = period ? `${period}-${padded}` : padded;
   return `${s.prefix || ""}${mid}${s.suffix || ""}`;
-};
-
-const renderPreviewHtml = (html, company) => {
-  let out = html || "";
-  const map = {
-    ...SAMPLE_DATA,
-    "{{company_name}}": company?.company_name || SAMPLE_DATA["{{company_name}}"],
-  };
-  Object.entries(map).forEach(([k, v]) => {
-    out = out.split(k).join(v);
-  });
-  return out;
 };
 
 export default function WarehouseSettings() {
@@ -104,11 +66,18 @@ export default function WarehouseSettings() {
   });
   const [savingCompany, setSavingCompany] = useState(false);
 
-  // Print templates
+  // Print templates (Visual Designer formats)
   const [templates, setTemplates] = useState([]);
-  const [selectedKey, setSelectedKey] = useState("gate_pass_in");
-  const [savingTemplate, setSavingTemplate] = useState(false);
-  const editorRef = useRef(null);
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [creatingTpl, setCreatingTpl] = useState(false);
+  const [newTpl, setNewTpl] = useState({
+    title: "",
+    doc_type: "gate_pass_in",
+    paper_size: "A4",
+    orientation: "portrait",
+    custom_w: "210",
+    custom_h: "148",
+  });
 
   // Number series
   const [seriesList, setSeriesList] = useState([]);
@@ -122,7 +91,7 @@ export default function WarehouseSettings() {
         api.get("/warehouse/number-series"),
       ]);
       setCompany(compRes.data || {});
-      setTemplates(tplRes.data || []);
+      setTemplates((tplRes.data || []).filter((t) => t.template_key !== "report_header"));
       setSeriesList(nsRes.data || []);
     } catch (err) {
       console.error(err);
@@ -132,15 +101,6 @@ export default function WarehouseSettings() {
   useEffect(() => {
     loadAll();
   }, []);
-
-  const currentTemplate = templates.find((t) => t.template_key === selectedKey);
-
-  // Sync contentEditable when switching templates
-  useEffect(() => {
-    if (editorRef.current && currentTemplate) {
-      editorRef.current.innerHTML = currentTemplate.body_html || "";
-    }
-  }, [selectedKey, templates.length]);
 
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
@@ -166,43 +126,63 @@ export default function WarehouseSettings() {
     }
   };
 
-  const updateTemplateField = (field, value) => {
-    setTemplates((prev) =>
-      prev.map((t) => (t.template_key === selectedKey ? { ...t, [field]: value } : t))
-    );
-  };
-
-  const execFormat = (cmd) => {
-    editorRef.current?.focus();
-    document.execCommand(cmd, false, null);
-    if (editorRef.current) {
-      updateTemplateField("body_html", editorRef.current.innerHTML);
+  const handleCreateTemplate = async (e) => {
+    e.preventDefault();
+    if (!newTpl.title.trim()) {
+      toast({ title: "Required", description: "Please enter a format title", variant: "destructive" });
+      return;
     }
-  };
-
-  const insertPlaceholder = (token) => {
-    editorRef.current?.focus();
-    document.execCommand("insertText", false, token);
-    if (editorRef.current) {
-      updateTemplateField("body_html", editorRef.current.innerHTML);
+    let resolvedPaperSize = newTpl.paper_size;
+    if (newTpl.paper_size === "Custom") {
+      const w = Math.max(40, Math.min(1000, Number(newTpl.custom_w) || 0));
+      const h = Math.max(40, Math.min(1000, Number(newTpl.custom_h) || 0));
+      if (!w || !h) {
+        toast({ title: "Required", description: "Enter valid custom width and height in mm", variant: "destructive" });
+        return;
+      }
+      resolvedPaperSize = `${w}x${h}mm`;
     }
-  };
-
-  const handleSaveTemplate = async () => {
-    if (!currentTemplate) return;
-    setSavingTemplate(true);
+    setCreatingTpl(true);
     try {
-      const payload = {
-        ...currentTemplate,
-        body_html: editorRef.current ? editorRef.current.innerHTML : currentTemplate.body_html,
-      };
-      await api.put(`/warehouse/print-templates/${currentTemplate.template_key}`, payload);
-      toast({ title: "Saved", description: `${currentTemplate.title} print format saved` });
+      const res = await api.post("/warehouse/print-templates", {
+        title: newTpl.title.trim(),
+        doc_type: newTpl.doc_type,
+        paper_size: resolvedPaperSize,
+        orientation: newTpl.orientation,
+      });
+      toast({ title: "Created", description: "New visual print format created" });
+      setShowNewForm(false);
+      setNewTpl({ title: "", doc_type: "gate_pass_in", paper_size: "A4", orientation: "portrait", custom_w: "210", custom_h: "148" });
+      navigate(`/warehouse/print-designer?template=${res.data.template_key}`);
+    } catch {
+      toast({ title: "Error", description: "Failed to create print format", variant: "destructive" });
+    } finally {
+      setCreatingTpl(false);
+    }
+  };
+
+  const handleSetDefault = async (key) => {
+    try {
+      await api.patch(`/warehouse/print-templates/${key}/default`);
+      toast({ title: "Updated", description: "Default print format updated" });
       loadAll();
     } catch {
-      toast({ title: "Error", description: "Failed to save print template", variant: "destructive" });
-    } finally {
-      setSavingTemplate(false);
+      toast({ title: "Error", description: "Failed to set default format", variant: "destructive" });
+    }
+  };
+
+  const handleDeleteTemplate = async (key, title) => {
+    if (!window.confirm(`Delete "${title}"?`)) return;
+    try {
+      await api.delete(`/warehouse/print-templates/${key}`);
+      toast({ title: "Deleted", description: `${title} removed` });
+      loadAll();
+    } catch (err) {
+      toast({
+        title: "Cannot Delete",
+        description: err.response?.data?.message || "Failed to delete format",
+        variant: "destructive",
+      });
     }
   };
 
@@ -230,55 +210,57 @@ export default function WarehouseSettings() {
 
   return (
     <WarehouseLayout>
-      <div className="max-w-6xl mx-auto space-y-5">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-          <div className="flex items-center gap-3">
-            <span className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-300">
-              <Settings2 className="w-5 h-5" />
-            </span>
+      <div className="mx-auto max-w-7xl space-y-4">
+        {/* Mudith-style Clean Header + Breadcrumb */}
+        <section className="incoming-header">
+          <div className="incoming-header-row">
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Warehouse Settings &amp; Print Designer</h1>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Manage Company Details, No-Code Print Formats (like Word), and Number Series.
-              </p>
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+                <Link to="/warehouse/dashboard" aria-label="Warehouse dashboard">
+                  <Home size={16} />
+                </Link>
+                <ChevronRight size={14} />
+                <span>Settings &amp; Print</span>
+              </nav>
+              <h1>Settings &amp; Print</h1>
+              <p>Manage company details, no-code print formats and number series.</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: "company", label: "Company Details", icon: Building2 },
+                { id: "print", label: "Visual Print Formats", icon: LayoutTemplate },
+                { id: "series", label: "Number Series", icon: Hash },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                    activeTab === t.id
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <t.icon className="w-3.5 h-3.5" />
+                  {t.label}
+                </button>
+              ))}
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            {[
-              { id: "company", label: "Company Details", icon: Building2 },
-              { id: "print", label: "Print Format (Word)", icon: FileText },
-              { id: "series", label: "Number Series", icon: Hash },
-            ].map((t) => (
-              <Button
-                key={t.id}
-                size="sm"
-                onClick={() => setActiveTab(t.id)}
-                className={`gap-1.5 h-8 text-xs ${
-                  activeTab === t.id
-                    ? "bg-cyan-500 hover:bg-cyan-400 text-white"
-                    : "bg-white/10 hover:bg-white/20 text-slate-200 border border-white/15"
-                }`}
-              >
-                <t.icon className="w-3.5 h-3.5" />
-                {t.label}
-              </Button>
-            ))}
-          </div>
-        </div>
+        </section>
 
         {/* TAB 1: COMPANY DETAILS */}
         {activeTab === "company" && (
-          <form onSubmit={handleSaveCompany} className="bg-card border rounded-2xl p-6 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+          <form onSubmit={handleSaveCompany} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <h2 className="text-base font-bold">Company Details Control</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="text-base font-semibold text-slate-900">Company Details Control</h2>
+                <p className="text-xs text-slate-500">
                   These details and logo appear automatically on all Gate Passes, Tokens, Receipts, and Reports.
                 </p>
               </div>
-              <Button type="submit" disabled={savingCompany} className="gap-2">
+              <Button type="submit" disabled={savingCompany} className="gap-2 bg-slate-900 hover:bg-slate-800 text-white">
                 <Save className="w-4 h-4" />
                 {savingCompany ? "Saving..." : "Save Company Details"}
               </Button>
@@ -287,64 +269,64 @@ export default function WarehouseSettings() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-semibold">Company / Warehouse Name *</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Company / Warehouse Name *</Label>
                   <Input
                     required
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.company_name || ""}
                     onChange={(e) => setCompany({ ...company, company_name: e.target.value })}
                     placeholder="e.g. ABC Cold Storage (Pvt) Ltd"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold">Tagline / Subtitle</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Tagline / Subtitle</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.tagline || ""}
                     onChange={(e) => setCompany({ ...company, tagline: e.target.value })}
                     placeholder="e.g. Cold Storage & Logistics"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold">Phone / Hotline</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Phone / Hotline</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.phone || ""}
                     onChange={(e) => setCompany({ ...company, phone: e.target.value })}
                     placeholder="e.g. +94 11 234 5678"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold">Email</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Email</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.email || ""}
                     onChange={(e) => setCompany({ ...company, email: e.target.value })}
                     placeholder="e.g. info@company.lk"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold">Website</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Website</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.website || ""}
                     onChange={(e) => setCompany({ ...company, website: e.target.value })}
                     placeholder="e.g. www.company.lk"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold">Tax / Business Reg No</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Tax / Business Reg No</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.tax_reg_no || ""}
                     onChange={(e) => setCompany({ ...company, tax_reg_no: e.target.value })}
                     placeholder="e.g. PV-12345"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <Label className="text-xs font-semibold">Full Address</Label>
+                  <Label className="text-xs font-semibold text-slate-700">Full Address</Label>
                   <Input
-                    className="mt-1"
+                    className="mt-1 border-slate-300 bg-white"
                     value={company.address || ""}
                     onChange={(e) => setCompany({ ...company, address: e.target.value })}
                     placeholder="e.g. No 45, Port Access Road, Colombo 15"
@@ -353,9 +335,9 @@ export default function WarehouseSettings() {
               </div>
 
               {/* Company Logo Upload */}
-              <div className="lg:col-span-4 border rounded-xl p-4 bg-muted/20 space-y-3 text-center">
-                <Label className="text-xs font-semibold block">Company Logo</Label>
-                <div className="h-32 rounded-lg border border-dashed bg-white flex items-center justify-center overflow-hidden p-2">
+              <div className="lg:col-span-4 border border-slate-300 rounded-xl p-4 bg-slate-50 space-y-3 text-center">
+                <Label className="text-xs font-semibold text-slate-700 block">Company Logo</Label>
+                <div className="h-32 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden p-2">
                   {company.logo_data ? (
                     <img src={company.logo_data} alt="Company Logo" className="max-h-28 object-contain" />
                   ) : (
@@ -384,243 +366,192 @@ export default function WarehouseSettings() {
           </form>
         )}
 
-        {/* TAB 2: NO-CODE WORD-LIKE PRINT EDITOR */}
-        {activeTab === "print" && currentTemplate && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left: Editor */}
-            <div className="lg:col-span-7 bg-card border rounded-2xl p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        {/* TAB 2: VISUAL PRINT FORMATS MANAGER */}
+        {activeTab === "print" && (
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Visual Print Formats</h2>
+                <p className="text-xs text-slate-500">
+                  Design drag-and-drop layouts for any paper size. Each document uses its Default format when printing.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => setShowNewForm((v) => !v)}
+                className="gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                {showNewForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {showNewForm ? "Cancel" : "New Print Format"}
+              </Button>
+            </div>
+
+            {showNewForm && (
+              <form
+                onSubmit={handleCreateTemplate}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+              >
+                <div className="sm:col-span-2">
+                  <Label className="text-xs">Format Title *</Label>
+                  <Input
+                    className="h-9 mt-1 bg-white"
+                    placeholder="e.g. Cooling IN - 80mm Thermal"
+                    value={newTpl.title}
+                    onChange={(e) => setNewTpl((p) => ({ ...p, title: e.target.value }))}
+                  />
+                </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">Select Print Document</Label>
+                  <Label className="text-xs">Document Type</Label>
                   <select
-                    className="block mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm font-semibold"
-                    value={selectedKey}
-                    onChange={(e) => setSelectedKey(e.target.value)}
+                    className="w-full h-9 mt-1 rounded-md border border-input bg-white px-2.5 text-xs"
+                    value={newTpl.doc_type}
+                    onChange={(e) => setNewTpl((p) => ({ ...p, doc_type: e.target.value }))}
                   >
-                    {templates.map((t) => (
-                      <option key={t.template_key} value={t.template_key}>
-                        {t.title}
+                    {DOC_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>
                 </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => navigate("/warehouse/print-designer")}
-                    className="gap-1.5 border-teal-500 text-teal-700 hover:bg-teal-50"
-                  >
-                    Open Visual Drag-and-Drop Designer
-                  </Button>
-                  <Button onClick={handleSaveTemplate} disabled={savingTemplate} className="gap-1.5">
-                    <Save className="w-4 h-4" />
-                    {savingTemplate ? "Saving..." : "Save Print Format"}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">Document Heading</Label>
-                  <Input
-                    className="h-9 mt-1"
-                    value={currentTemplate.header_title}
-                    onChange={(e) => updateTemplateField("header_title", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs">Sub-Heading</Label>
-                  <Input
-                    className="h-9 mt-1"
-                    value={currentTemplate.sub_header || ""}
-                    onChange={(e) => updateTemplateField("sub_header", e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-                <div>
-                  <Label className="text-xs">Paper Size</Label>
-                  <select
-                    className="w-full h-9 mt-1 rounded-md border border-input bg-background px-2 text-xs"
-                    value={currentTemplate.paper_size}
-                    onChange={(e) => updateTemplateField("paper_size", e.target.value)}
-                  >
-                    <option value="A4">A4 Full</option>
-                    <option value="A5">A5 Half</option>
-                    <option value="80mm">80mm Thermal</option>
-                  </select>
-                </div>
-                <div>
-                  <Label className="text-xs">Font Size (px)</Label>
-                  <Input
-                    type="number"
-                    min={10}
-                    max={18}
-                    className="h-9 mt-1"
-                    value={currentTemplate.font_size}
-                    onChange={(e) => updateTemplateField("font_size", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs">Accent Color</Label>
-                  <Input
-                    type="color"
-                    className="h-9 mt-1 p-1 cursor-pointer"
-                    value={currentTemplate.accent_color}
-                    onChange={(e) => updateTemplateField("accent_color", e.target.value)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5 pb-1">
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <Switch
-                      checked={Boolean(currentTemplate.show_logo)}
-                      onCheckedChange={(v) => updateTemplateField("show_logo", v)}
-                    />
-                    Show Logo
-                  </label>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <Switch
-                      checked={Boolean(currentTemplate.show_signatures)}
-                      onCheckedChange={(v) => updateTemplateField("show_signatures", v)}
-                    />
-                    Signatures
-                  </label>
-                </div>
-              </div>
-
-              {/* Word-style Toolbar */}
-              <div className="space-y-2">
-                <Label className="text-xs font-semibold">Body Layout (Word-Style Editor)</Label>
-                <div className="flex flex-wrap items-center gap-1 p-1.5 bg-muted/50 border rounded-t-lg">
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("bold")} title="Bold">
-                    <Bold className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("italic")} title="Italic">
-                    <Italic className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("underline")} title="Underline">
-                    <Underline className="w-3.5 h-3.5" />
-                  </Button>
-                  <div className="w-px h-4 bg-border mx-1" />
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("justifyLeft")} title="Align Left">
-                    <AlignLeft className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("justifyCenter")} title="Align Center">
-                    <AlignCenter className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("justifyRight")} title="Align Right">
-                    <AlignRight className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => execFormat("insertUnorderedList")} title="Bullet List">
-                    <List className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-
-                {/* Clickable Placeholder Chips */}
-                <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 border-x text-[11px]">
-                  <span className="text-muted-foreground font-medium mr-1">Insert Field:</span>
-                  {PLACEHOLDERS.map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => insertPlaceholder(p.key)}
-                      className="px-2 py-0.5 rounded bg-white border hover:bg-cyan-50 hover:border-cyan-400 text-slate-700 font-medium transition"
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-xs">Paper</Label>
+                    <select
+                      className="w-full h-9 mt-1 rounded-md border border-input bg-white px-2 text-xs"
+                      value={newTpl.paper_size}
+                      onChange={(e) => setNewTpl((p) => ({ ...p, paper_size: e.target.value }))}
                     >
-                      + {p.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* ContentEditable WYSIWYG */}
-                <div
-                  ref={editorRef}
-                  contentEditable
-                  suppressContentEditableWarning
-                  onInput={(e) => updateTemplateField("body_html", e.currentTarget.innerHTML)}
-                  className="min-h-[190px] p-4 border rounded-b-lg bg-white text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div>
-                <Label className="text-xs">Footer Note / Terms</Label>
-                <Input
-                  className="h-9 mt-1"
-                  value={(currentTemplate.footer_html || "").replace(/<[^>]+>/g, "")}
-                  onChange={(e) => updateTemplateField("footer_html", `<p>${e.target.value}</p>`)}
-                  placeholder="e.g. Thank you for storing with us."
-                />
-              </div>
-            </div>
-
-            {/* Right: Live Print Preview */}
-            <div className="lg:col-span-5 bg-slate-100 border rounded-2xl p-5 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-600 uppercase tracking-wider">
-                <Eye className="w-4 h-4 text-cyan-600" />
-                Live Print Preview ({currentTemplate.paper_size})
-              </div>
-
-              <div
-                className="bg-white border-2 rounded-xl p-5 shadow-md mx-auto"
-                style={{
-                  borderColor: currentTemplate.accent_color,
-                  fontSize: `${currentTemplate.font_size || 13}px`,
-                  maxWidth: currentTemplate.paper_size === "80mm" ? "310px" : "100%",
-                }}
-              >
-                <div
-                  className="text-center pb-3 mb-3 border-b-2 border-dashed"
-                  style={{ borderColor: "#cbd5e1" }}
-                >
-                  {currentTemplate.show_logo && company.logo_data && (
-                    <img src={company.logo_data} alt="Logo" className="h-12 mx-auto mb-2 object-contain" />
-                  )}
-                  <div className="font-extrabold text-base" style={{ color: currentTemplate.accent_color }}>
-                    {company.company_name || "Cooling Warehouse Management"}
+                      <option value="A4">A4</option>
+                      <option value="A5">A5</option>
+                      <option value="80mm">80mm</option>
+                      <option value="Custom">Custom</option>
+                    </select>
                   </div>
-                  {company.address && <div className="text-[11px] text-slate-500">{company.address}</div>}
-                  {(company.phone || company.email) && (
-                    <div className="text-[11px] text-slate-500">
-                      {[company.phone, company.email].filter(Boolean).join(" • ")}
+                  <div>
+                    <Label className="text-xs">Orientation</Label>
+                    <select
+                      className="w-full h-9 mt-1 rounded-md border border-input bg-white px-2 text-xs"
+                      value={newTpl.orientation}
+                      onChange={(e) => setNewTpl((p) => ({ ...p, orientation: e.target.value }))}
+                    >
+                      <option value="portrait">Portrait</option>
+                      <option value="landscape">Landscape</option>
+                    </select>
+                  </div>
+                </div>
+                <Button type="submit" disabled={creatingTpl} className="h-9 bg-slate-900 hover:bg-slate-800 text-white">
+                  {creatingTpl ? "Creating..." : "Create & Design"}
+                </Button>
+
+                {newTpl.paper_size === "Custom" && (
+                  <div className="sm:col-span-5 flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
+                    <span className="text-xs font-medium text-slate-700">Custom Paper Size (mm):</span>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-slate-500">Width</Label>
+                      <Input
+                        type="number"
+                        min={40}
+                        max={1000}
+                        className="h-8 w-24 bg-white text-xs"
+                        value={newTpl.custom_w}
+                        onChange={(e) => setNewTpl((p) => ({ ...p, custom_w: e.target.value }))}
+                      />
+                      <span className="text-xs text-slate-400">mm</span>
                     </div>
-                  )}
+                    <span className="text-xs text-slate-400">×</span>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-slate-500">Height</Label>
+                      <Input
+                        type="number"
+                        min={40}
+                        max={1000}
+                        className="h-8 w-24 bg-white text-xs"
+                        value={newTpl.custom_h}
+                        onChange={(e) => setNewTpl((p) => ({ ...p, custom_h: e.target.value }))}
+                      />
+                      <span className="text-xs text-slate-400">mm</span>
+                    </div>
+                  </div>
+                )}
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {templates.map((t) => {
+                const docKey = t.doc_type || t.template_key;
+                const elCount = Array.isArray(t.layout_json) ? t.layout_json.length : 0;
+                const isDef = Boolean(t.is_default);
+                return (
                   <div
-                    className="mt-2 font-bold text-xs uppercase tracking-wide py-1 px-2 rounded inline-block text-white"
-                    style={{ backgroundColor: currentTemplate.accent_color }}
+                    key={t.template_key}
+                    className={`rounded-xl border p-4 flex flex-col justify-between gap-4 transition ${
+                      isDef ? "border-slate-900 bg-slate-50/60" : "border-slate-200 bg-white"
+                    }`}
                   >
-                    {currentTemplate.header_title}
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] font-medium text-slate-500">
+                            {DOC_TYPE_LABELS[docKey] || docKey}
+                          </div>
+                          <h3 className="text-sm font-semibold text-slate-900 mt-0.5">{t.title}</h3>
+                        </div>
+                        {isDef && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 shrink-0">
+                            <Star className="w-3 h-3 fill-emerald-600 text-emerald-600" />
+                            Default
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium">
+                          {t.paper_size || "A4"} • {t.orientation || "portrait"}
+                        </span>
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5">
+                          {elCount} visual elements
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => navigate(`/warehouse/print-designer?template=${t.template_key}`)}
+                        className="flex-1 h-8 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Open Designer
+                      </Button>
+                      {!isDef && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleSetDefault(t.template_key)}
+                          className="h-8 text-xs border-slate-300"
+                        >
+                          Set Default
+                        </Button>
+                      )}
+                      {!isDef && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteTemplate(t.template_key, t.title)}
+                          className="h-8 px-2.5 text-rose-600 border-slate-300 hover:bg-rose-50"
+                          title="Delete Format"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  {currentTemplate.sub_header && (
-                    <div className="text-[11px] text-slate-500 mt-1">{currentTemplate.sub_header}</div>
-                  )}
-                </div>
-
-                <div
-                  className="space-y-1.5 text-slate-800 leading-relaxed"
-                  dangerouslySetInnerHTML={{
-                    __html: renderPreviewHtml(currentTemplate.body_html, company),
-                  }}
-                />
-
-                {currentTemplate.footer_html && (
-                  <div
-                    className="mt-4 pt-2 border-t text-center text-[11px] text-slate-500"
-                    dangerouslySetInnerHTML={{
-                      __html: renderPreviewHtml(currentTemplate.footer_html, company),
-                    }}
-                  />
-                )}
-
-                {currentTemplate.show_signatures && (
-                  <div className="grid grid-cols-3 gap-2 mt-8 text-[10px] text-slate-500 text-center">
-                    <div className="border-t border-slate-400 pt-1">Storekeeper</div>
-                    <div className="border-t border-slate-400 pt-1">Receiver</div>
-                    <div className="border-t border-slate-400 pt-1">Gate Security</div>
-                  </div>
-                )}
-              </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -629,7 +560,7 @@ export default function WarehouseSettings() {
         {activeTab === "series" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {seriesList.map((s) => (
-              <div key={s.series_key} className="bg-card border rounded-2xl p-5 shadow-sm space-y-4">
+              <div key={s.series_key} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
                     <h2 className="font-bold text-base">{s.label}</h2>
