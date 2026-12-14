@@ -109,5 +109,4 @@ router.delete(
   requireAnyPermission(["warehouse.settings", "warehouse.item_master"]),
   warehouseController.deleteUnit
 );
-
 module.exports = router;

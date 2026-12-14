@@ -162,10 +162,10 @@ export default function SlabPricing() {
 
   return (
     <div className="incoming-page space-y-2 text-slate-800">
-      <section className="incoming-header">
-        <div className="incoming-header-row">
+      <section className="incoming-header rounded-xl border border-slate-200 border-l-4 border-l-violet-500 bg-white px-5 py-4 shadow-sm [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:text-slate-900 [&_p]:mt-1 [&_p]:text-xs [&_p]:text-slate-500">
+        <div className="incoming-header-row flex flex-wrap items-center justify-between gap-3.5">
           <div>
-            <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+            <nav aria-label="Breadcrumb" className="incoming-breadcrumb mb-[7px] flex items-center gap-2 text-[11px] font-medium text-slate-500 [&_a]:text-slate-400 [&_a:hover]:text-violet-600">
               <Link to="/warehouse/dashboard" aria-label="Warehouse dashboard">
                 <Home size={16} />
               </Link>
@@ -179,7 +179,7 @@ export default function SlabPricing() {
           </div>
           <Button
             type="button"
-            className="incoming-register-button gap-2"
+            className="incoming-register-button gap-2 !bg-slate-900 !text-white hover:!bg-slate-800"
             onClick={() => {
               setEditingId(null);
               setForm(emptyForm());
@@ -192,9 +192,9 @@ export default function SlabPricing() {
         </div>
       </section>
 
-      <section className="incoming-list rounded-xl bg-white p-5 sm:p-6 space-y-5">
-        <div className="incoming-toolbar">
-          <div className="incoming-filters" aria-label="Filter slab plans">
+      <section className="incoming-list rounded-xl bg-white p-5 sm:p-6 space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
+        <div className="incoming-toolbar mb-[18px] flex flex-wrap items-center justify-between gap-3">
+          <div className="incoming-filters flex flex-wrap gap-2 [&_button]:px-2.5 [&_button]:py-[5px] [&_button]:text-[11px]" aria-label="Filter slab plans">
             <button
               type="button"
               aria-pressed="true"
@@ -226,7 +226,7 @@ export default function SlabPricing() {
 
         {loading ? (
           <div className="py-12 text-center text-sm text-slate-500">Loading slab plans...</div>
-        ) : filtered.length === 0 ? (
+        ) : error ? null : filtered.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">
             No slab plans found. Click &ldquo;Add Slab Plan&rdquo; to create one.
           </div>
@@ -237,14 +237,14 @@ export default function SlabPricing() {
                 key={plan.id}
                 className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition"
               >
-                <div className="h-1.5 w-full bg-gradient-to-r from-cyan-500 to-teal-500" />
+                <div className="h-1.5 w-full bg-gradient-to-r from-violet-600 to-purple-400" />
                 <div className="p-5 space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1.5">
                       <h3 className="text-base font-bold text-slate-900">{plan.plan_name}</h3>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {plan.default_item_name ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-800">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
                             <Package size={12} />
                             Default: {plan.default_item_name}
                           </span>
@@ -285,7 +285,7 @@ export default function SlabPricing() {
                           });
                           setOpen(true);
                         }}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-cyan-50 hover:text-cyan-700"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-violet-50 hover:text-violet-700"
                       >
                         <Pencil size={14} />
                       </button>
@@ -343,15 +343,15 @@ export default function SlabPricing() {
           }
         }}
       >
-        <DialogContent className="cooling-in-modal max-w-xl">
-          <DialogHeader className="cooling-form-header">
+        <DialogContent className="cooling-in-modal max-w-xl !w-[calc(100%-32px)] !max-h-[90dvh] !overflow-y-auto !rounded-xl !bg-slate-50 !p-0 !gap-0 !max-w-[760px]">
+          <DialogHeader className="cooling-form-header border-b border-slate-200 bg-white pb-4 pl-[22px] pr-12 pt-[18px] [&_h2]:text-lg [&_h2]:text-slate-900 [&_p]:mt-1 [&_p]:text-xs [&_p]:text-slate-500">
             <DialogTitle>{editingId !== null ? "Edit Slab Plan" : "Create New Slab Plan"}</DialogTitle>
             <DialogDescription>
               Name your slab plan, optionally link it as the default for an item (e.g. Fish, Oil), and set flat per-unit/kg day ranges.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={savePlan} className="cooling-form-layout">
-            <div className="cooling-form-card space-y-4">
+          <form onSubmit={savePlan} className="cooling-form-layout flex flex-col gap-3 p-4">
+            <div className="cooling-form-card space-y-4 min-w-0 rounded-[10px] border border-slate-200 bg-white p-[18px] [&_label]:text-xs [&_label]:font-semibold [&_label]:text-slate-600">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <Label htmlFor="plan-name">Slab Plan Name *</Label>
@@ -483,7 +483,7 @@ export default function SlabPricing() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy} className="cooling-form-submit">
+                <Button type="submit" disabled={busy} className="cooling-form-submit !bg-slate-900 !text-white hover:!bg-slate-800">
                   {busy ? "Saving..." : editingId !== null ? "Save Slab Plan" : "Create Slab Plan"}
                 </Button>
               </div>
@@ -499,8 +499,8 @@ export default function SlabPricing() {
           if (!next && !busy) setDeleting(null);
         }}
       >
-        <DialogContent className="cooling-in-modal inventory-edit-modal">
-          <DialogHeader className="cooling-form-header">
+        <DialogContent className="cooling-in-modal inventory-edit-modal !w-[calc(100%-32px)] !max-h-[90dvh] !overflow-y-auto !rounded-xl !bg-slate-50 !p-0 !gap-0 !max-w-[480px]">
+          <DialogHeader className="cooling-form-header border-b border-slate-200 bg-white pb-4 pl-[22px] pr-12 pt-[18px] [&_h2]:text-lg [&_h2]:text-slate-900 [&_p]:mt-1 [&_p]:text-xs [&_p]:text-slate-500">
             <DialogTitle>Delete slab plan?</DialogTitle>
             <DialogDescription>
               Remove &ldquo;{deleting?.plan_name}&rdquo; and all of its day ranges? This cannot be undone.

@@ -347,7 +347,6 @@ async function initDb() {
           ('crates', 'Crates')
       `);
     }
-
     console.log("Database schema initialized successfully");
   } catch (err) {
     console.error("Database initialization error:", err);

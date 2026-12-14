@@ -249,12 +249,12 @@ export default function WarehouseSettings() {
 
   return (
     <WarehouseLayout>
-      <div className="mx-auto max-w-7xl space-y-4">
+      <div className="mx-auto max-w-7xl space-y-4 [&_input:not([type=file]):not([type=checkbox]):not([type=radio])]:!h-8 [&_input:not([type=file]):not([type=checkbox]):not([type=radio])]:!text-xs [&_select]:!h-8 [&_select]:!text-xs">
         {/* Mudith-style Clean Header + Breadcrumb */}
-        <section className="incoming-header">
-          <div className="incoming-header-row">
+        <section className="incoming-header rounded-xl border border-slate-200 border-l-4 border-l-violet-500 bg-white px-5 py-4 shadow-sm [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:text-slate-900 [&_p]:mt-1 [&_p]:text-xs [&_p]:text-slate-500">
+          <div className="incoming-header-row flex flex-wrap items-center justify-between gap-3.5">
             <div>
-              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb mb-[7px] flex items-center gap-2 text-[11px] font-medium text-slate-500 [&_a]:text-slate-400 [&_a:hover]:text-violet-600">
                 <Link to="/warehouse/dashboard" aria-label="Warehouse dashboard">
                   <Home size={16} />
                 </Link>
@@ -278,8 +278,8 @@ export default function WarehouseSettings() {
                   onClick={() => setActiveTab(t.id)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                     activeTab === t.id
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      ? "border-violet-600 bg-violet-600 text-white"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50"
                   }`}
                 >
                   <t.icon className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ export default function WarehouseSettings() {
 
         {/* TAB 1: COMPANY DETAILS */}
         {activeTab === "company" && (
-          <form onSubmit={handleSaveCompany} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <form onSubmit={handleSaveCompany} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Company Details Control</h2>
@@ -300,8 +300,8 @@ export default function WarehouseSettings() {
                   These details and logo appear automatically on all Gate Passes, Tokens, Receipts, and Reports.
                 </p>
               </div>
-              <Button type="submit" disabled={savingCompany} className="gap-2 bg-slate-900 hover:bg-slate-800 text-white">
-                <Save className="w-4 h-4" />
+              <Button type="submit" disabled={savingCompany} className="h-8 px-3 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                <Save className="w-3.5 h-3.5" />
                 {savingCompany ? "Saving..." : "Save Company Details"}
               </Button>
             </div>
@@ -408,7 +408,7 @@ export default function WarehouseSettings() {
 
         {/* TAB 2: VISUAL PRINT FORMATS MANAGER */}
         {activeTab === "print" && (
-          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Visual Print Formats</h2>
@@ -419,9 +419,9 @@ export default function WarehouseSettings() {
               <Button
                 type="button"
                 onClick={() => setShowNewForm((v) => !v)}
-                className="gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
+                className="h-8 px-3 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
               >
-                {showNewForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {showNewForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                 {showNewForm ? "Cancel" : "New Print Format"}
               </Button>
             </div>
@@ -480,7 +480,7 @@ export default function WarehouseSettings() {
                     </select>
                   </div>
                 </div>
-                <Button type="submit" disabled={creatingTpl} className="h-9 bg-slate-900 hover:bg-slate-800 text-white">
+                <Button type="submit" disabled={creatingTpl} className="h-8 px-3 text-xs bg-slate-900 hover:bg-slate-800 text-white">
                   {creatingTpl ? "Creating..." : "Create & Design"}
                 </Button>
 
@@ -634,7 +634,7 @@ export default function WarehouseSettings() {
         {activeTab === "series" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {seriesList.map((s) => (
-              <div key={s.series_key} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 shadow-sm space-y-4">
+              <div key={s.series_key} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 shadow-sm space-y-4 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
                     <h2 className="font-bold text-base">{s.label}</h2>
@@ -644,7 +644,7 @@ export default function WarehouseSettings() {
                   </div>
                   <div className="text-right">
                     <span className="text-[11px] text-muted-foreground block">Next Preview</span>
-                    <span className="inline-block px-2.5 py-1 rounded-md bg-slate-900 text-cyan-300 font-mono text-xs font-bold">
+                    <span className="inline-block px-2.5 py-1 rounded-md bg-slate-900 text-violet-300 font-mono text-xs font-bold">
                       {s.mode === "manual" ? "MANUAL INPUT" : getNumberPreview(s)}
                     </span>
                   </div>
@@ -725,6 +725,7 @@ export default function WarehouseSettings() {
                 <div className="flex items-center justify-between pt-2 border-t">
                   <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                     <Switch
+                      className="data-[state=checked]:bg-violet-600"
                       checked={Boolean(s.include_period)}
                       onCheckedChange={(v) => updateSeriesField(s.series_key, "include_period", v)}
                       disabled={s.mode === "manual" || s.reset_type === "never"}
@@ -736,7 +737,7 @@ export default function WarehouseSettings() {
                     size="sm"
                     onClick={() => handleSaveSeries(s)}
                     disabled={savingKey === s.series_key}
-                    className="gap-1.5"
+                    className="h-8 px-3 text-xs gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
                   >
                     <Save className="w-3.5 h-3.5" />
                     {savingKey === s.series_key ? "Saving..." : "Save Rule"}
@@ -749,7 +750,7 @@ export default function WarehouseSettings() {
 
         {/* TAB 4: UNITS */}
         {activeTab === "units" && (
-          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Units of Measurement</h2>
@@ -764,8 +765,8 @@ export default function WarehouseSettings() {
                   value={newUnitLabel}
                   onChange={(e) => setNewUnitLabel(e.target.value)}
                 />
-                <Button type="submit" disabled={savingUnit} className="h-9 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
-                  <Plus className="w-4 h-4" />
+                <Button type="submit" disabled={savingUnit} className="h-8 px-3 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                  <Plus className="w-3.5 h-3.5" />
                   {savingUnit ? "Adding..." : "Add Unit"}
                 </Button>
               </form>

@@ -21,6 +21,38 @@ import {
 } from "lucide-react";
 import { PERMISSIONS_CATALOG } from "../lib/permissions";
 
+const chevron =
+  "appearance-none bg-no-repeat bg-[right_0.75rem_center] bg-[length:16px_16px] bg-[url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%238a9bb3%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27m6%209%206%206%206-6%27/%3E%3C/svg%3E)]";
+
+const inputCls =
+  "mt-1.5 h-10 border-[#263348] bg-[#0c1322] text-slate-100 placeholder:text-[#5d6e86] focus-visible:ring-1 focus-visible:ring-[#3b7f90]";
+const selectCls = `${chevron} mt-1.5 h-10 w-full rounded-md border border-[#263348] bg-[#0c1322] pl-3 pr-10 text-sm text-slate-100 outline-none focus:border-[#3b7f90]`;
+const miniSelectCls = `${chevron} h-8 rounded-md border border-[#263348] bg-[#0c1322] pl-2.5 pr-8 text-xs text-slate-100 outline-none focus:border-[#3b7f90]`;
+const outlineBtn =
+  "h-8 gap-1.5 rounded-md border-[#344257] bg-transparent text-xs text-slate-300 hover:bg-[#182337] hover:text-white";
+const labelCls = "text-[12px] font-medium text-[#a8b7cb]";
+const th = "px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#8a9bb3]";
+
+function Card({ icon: Icon, iconClass = "text-[#8a9bb3]", title, subtitle, action, children }) {
+  return (
+    <section className="rounded-lg border border-[#263348] bg-[#101827]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#1d293c] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-md bg-[#182337]">
+            <Icon size={16} className={iconClass} />
+          </span>
+          <div>
+            <h2 className="text-[15px] font-semibold leading-tight text-slate-50">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-[12px] text-[#8a9bb3]">{subtitle}</p>}
+          </div>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export default function SuperadminSettings() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -40,6 +72,15 @@ export default function SuperadminSettings() {
     role: "staff",
     allowed_systems: "both",
   });
+
+  useEffect(() => {
+    document.documentElement.classList.add("bg-[#090e1b]");
+    document.body.classList.add("!bg-[#090e1b]");
+    return () => {
+      document.documentElement.classList.remove("bg-[#090e1b]");
+      document.body.classList.remove("!bg-[#090e1b]");
+    };
+  }, []);
 
   const loadData = async () => {
     setLoading(true);
@@ -173,315 +214,325 @@ export default function SuperadminSettings() {
     }
   };
 
+  const visibleUsers = users.filter((u) => u.role !== "superadmin");
+
+  const systemRows = [
+    {
+      key: "cymsEnabled",
+      title: "Container Yard Management (CYMS)",
+      desc: "Yard containers, plugging & container billing",
+      Icon: Container,
+      iconBox: "bg-[#103b4c] text-[#51d7ed]",
+    },
+    {
+      key: "warehouseEnabled",
+      title: "Warehouse Management (Cooling Store)",
+      desc: "Cooling store, 3 outbound paths, gate passes & slabs",
+      Icon: Snowflake,
+      iconBox: "bg-[#30234e] text-[#b9a1ff]",
+    },
+  ];
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-6 md:p-10">
-      {/* Ambient glowing orbs */}
-      <div className="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 -right-32 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" />
-
-      <div className="relative z-10 max-w-5xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="flex items-center justify-between bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-5">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate("/launcher")}
-              className="bg-white/10 hover:bg-white/20 text-white border border-white/10"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
-                <span className="p-2 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25">
-                  <ShieldCheck className="w-5 h-5 text-white" />
-                </span>
-                Superadmin Control Panel
-              </h1>
-              <p className="text-sm text-slate-300 mt-1">
-                Enable or disable systems globally and manage staff access.
-              </p>
-            </div>
-          </div>
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#090e1b] text-slate-100">
+      {/* Top bar */}
+      <header className="relative z-40 flex h-14 flex-none items-center justify-between border-b border-[#1d293c] bg-[#0c1322] px-[clamp(16px,3vw,40px)]">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate("/launcher")}
+            className="h-8 w-8 rounded-md text-slate-300 hover:bg-[#182337] hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <span className="h-5 w-px bg-[#263348]" />
+          <span className="grid h-8 w-8 place-items-center rounded-md bg-[#302850] text-violet-300">
+            <ShieldCheck size={16} />
+          </span>
+          <span className="text-sm font-semibold tracking-tight">Superadmin Control</span>
         </div>
+        <Button className={outlineBtn} variant="outline" onClick={() => navigate("/launcher")}>
+          Back to Workspaces
+        </Button>
+      </header>
 
-        {/* Global System Modules */}
-        <div className="relative bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/10 p-6 space-y-4 overflow-hidden shadow-xl">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400" />
-          <h2 className="text-lg font-semibold text-white">Active Systems</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex items-center justify-between p-4 rounded-xl bg-blue-500/10 border border-blue-400/25">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-lg bg-blue-500/20 text-blue-300">
-                  <Container className="w-5 h-5" />
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain [scrollbar-width:thin] [scrollbar-color:#40536a_#090e1b]">
+        <div className="mx-auto w-full max-w-6xl space-y-6 px-5 pb-12 pt-10 sm:px-8">
+          {/* Page heading */}
+          <div className="border-b border-[#1d293c] pb-5">
+            <h1 className="text-[22px] font-semibold tracking-tight text-slate-50">Administration</h1>
+            <p className="mt-1 text-[13px] text-[#a8b7cb]">
+              Enable or disable systems globally and manage staff access.
+            </p>
+          </div>
+
+          {/* Active Systems */}
+          <Card
+            icon={Container}
+            iconClass="text-[#51d7ed]"
+            title="Active Systems"
+            subtitle="Turning a system off hides it for every user."
+          >
+            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+              {systemRows.map((s) => (
+                <div
+                  key={s.key}
+                  className="flex items-center justify-between gap-4 rounded-lg border border-[#263348] bg-[#0c1322] p-4"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <span className={`grid h-10 w-10 flex-none place-items-center rounded-lg ${s.iconBox}`}>
+                      <s.Icon size={20} />
+                    </span>
+                    <div>
+                      <p className="text-[13px] font-semibold text-slate-50">{s.title}</p>
+                      <p className="mt-0.5 text-[12px] text-[#a9b8cc]">{s.desc}</p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={config[s.key]}
+                    onCheckedChange={(v) => handleToggleConfig(s.key, v)}
+                  />
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Create user */}
+          <Card
+            icon={UserPlus}
+            iconClass="text-violet-300"
+            title="Add Staff / Admin User"
+            subtitle="Create a new account and choose which systems it can open."
+          >
+            <form onSubmit={handleCreateUser} className="p-5">
+              <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-5">
+                <div>
+                  <Label className={labelCls}>Username</Label>
+                  <Input
+                    required
+                    value={newUser.username}
+                    onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
+                    placeholder="e.g. gatekeeper1"
+                    className={inputCls}
+                  />
                 </div>
                 <div>
-                  <p className="font-semibold text-white text-sm">
-                    Container Yard Management (CYMS)
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    Yard containers, plugging &amp; container billing
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={config.cymsEnabled}
-                onCheckedChange={(v) => handleToggleConfig("cymsEnabled", v)}
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-4 rounded-xl bg-cyan-500/10 border border-cyan-400/25">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-lg bg-cyan-500/20 text-cyan-300">
-                  <Snowflake className="w-5 h-5" />
+                  <Label className={labelCls}>Full Name</Label>
+                  <Input
+                    required
+                    value={newUser.full_name}
+                    onChange={(e) => setNewUser({ ...newUser, full_name: e.target.value })}
+                    placeholder="Full name"
+                    className={inputCls}
+                  />
                 </div>
                 <div>
-                  <p className="font-semibold text-white text-sm">
-                    Warehouse Management (Cooling Store)
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    Cooling store, 3 outbound paths, gate passes &amp; slabs
-                  </p>
+                  <Label className={labelCls}>Password</Label>
+                  <Input
+                    required
+                    type="password"
+                    value={newUser.password}
+                    onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                    placeholder="Password"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <Label className={labelCls}>Role</Label>
+                  <select
+                    className={selectCls}
+                    value={newUser.role}
+                    onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+                  >
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <Label className={labelCls}>Allowed Systems</Label>
+                  <select
+                    className={selectCls}
+                    value={newUser.allowed_systems}
+                    onChange={(e) => setNewUser({ ...newUser, allowed_systems: e.target.value })}
+                  >
+                    <option value="both">Both Systems</option>
+                    <option value="cyms">CYMS Only</option>
+                    <option value="warehouse">Warehouse Only</option>
+                  </select>
                 </div>
               </div>
-              <Switch
-                checked={config.warehouseEnabled}
-                onCheckedChange={(v) => handleToggleConfig("warehouseEnabled", v)}
-              />
-            </div>
-          </div>
-        </div>
+              <div className="mt-5 flex justify-end border-t border-[#1d293c] pt-4">
+                <Button
+                  type="submit"
+                  className="h-9 gap-2 rounded-md bg-[#7445d6] text-xs text-white hover:bg-[#8557e5]"
+                >
+                  <UserPlus size={15} /> Create User
+                </Button>
+              </div>
+            </form>
+          </Card>
 
-        {/* Create New User */}
-        <div className="relative bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/10 p-6 overflow-hidden shadow-xl">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
-          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-indigo-400" />
-            Add Staff / Admin User
-          </h2>
-          <form onSubmit={handleCreateUser} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-            <div>
-              <Label className="text-slate-300">Username</Label>
-              <Input
-                required
-                value={newUser.username}
-                onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
-                placeholder="e.g. gatekeeper1"
-                className="mt-1 bg-white/5 border-white/15 text-white placeholder:text-slate-500"
-              />
-            </div>
-            <div>
-              <Label className="text-slate-300">Full Name</Label>
-              <Input
-                required
-                value={newUser.full_name}
-                onChange={(e) => setNewUser({ ...newUser, full_name: e.target.value })}
-                placeholder="Full name"
-                className="mt-1 bg-white/5 border-white/15 text-white placeholder:text-slate-500"
-              />
-            </div>
-            <div>
-              <Label className="text-slate-300">Password</Label>
-              <Input
-                required
-                type="password"
-                value={newUser.password}
-                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                placeholder="Password"
-                className="mt-1 bg-white/5 border-white/15 text-white placeholder:text-slate-500"
-              />
-            </div>
-            <div>
-              <Label className="text-slate-300">Role</Label>
-              <select
-                className="mt-1 w-full h-10 rounded-md border border-white/15 bg-slate-800 text-white px-3 text-sm"
-                value={newUser.role}
-                onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-              >
-                <option value="staff">Staff</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-            <div>
-              <Label className="text-slate-300">Allowed Systems</Label>
-              <select
-                className="mt-1 w-full h-10 rounded-md border border-white/15 bg-slate-800 text-white px-3 text-sm"
-                value={newUser.allowed_systems}
-                onChange={(e) => setNewUser({ ...newUser, allowed_systems: e.target.value })}
-              >
-                <option value="both">Both Systems</option>
-                <option value="cyms">CYMS Only</option>
-                <option value="warehouse">Warehouse Only</option>
-              </select>
-            </div>
-            <div className="md:col-span-5 flex justify-end">
-              <Button
-                type="submit"
-                className="bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white shadow-lg shadow-indigo-500/25"
-              >
-                Create User
+          {/* Users list */}
+          <Card
+            icon={Users}
+            iconClass="text-[#51d7ed]"
+            title="Users & System Access"
+            subtitle={`${visibleUsers.length} ${visibleUsers.length === 1 ? "user" : "users"}`}
+          >
+            {loading ? (
+              <p className="px-5 py-6 text-sm text-[#8a9bb3]">Loading users...</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#1d293c] bg-[#0c1322]">
+                    <tr>
+                      <th className={th}>Username</th>
+                      <th className={th}>Full Name</th>
+                      <th className={th}>Role</th>
+                      <th className={th}>System Access</th>
+                      <th className={th}>Feature Permissions</th>
+                      <th className={`${th} text-right`}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1d293c]">
+                    {visibleUsers.map((u) => (
+                      <tr key={u.id} className="transition-colors hover:bg-[#0f1626]">
+                        <td className="px-5 py-3.5 font-medium text-slate-50">{u.username}</td>
+                        <td className="px-5 py-3.5 text-[#c1cddd]">{u.full_name}</td>
+                        <td className="px-5 py-3.5">
+                          {u.role === "superadmin" ? (
+                            <span className="inline-flex items-center rounded border border-[#3a3060] bg-[#241e40] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-300">
+                              Superadmin (Owner)
+                            </span>
+                          ) : (
+                            <select
+                              className={miniSelectCls}
+                              value={u.role || "staff"}
+                              onChange={(e) => handleUpdateUserAccess(u, "role", e.target.value)}
+                            >
+                              <option value="staff">Staff</option>
+                              <option value="admin">Admin</option>
+                            </select>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {u.role === "superadmin" ? (
+                            <span className="text-xs text-[#8a9bb3]">All Systems</span>
+                          ) : (
+                            <select
+                              className={miniSelectCls}
+                              value={u.allowed_systems || "both"}
+                              onChange={(e) => handleUpdateUserAccess(u, "allowed_systems", e.target.value)}
+                            >
+                              <option value="both">Both Systems</option>
+                              <option value="cyms">CYMS Only</option>
+                              <option value="warehouse">Warehouse Only</option>
+                            </select>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openPermModal(u)}
+                            className={outlineBtn}
+                          >
+                            <KeyRound className="h-3.5 w-3.5 text-violet-300" />
+                            Manage ({(u.permissions || []).length}/{PERMISSIONS_CATALOG.length})
+                          </Button>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          {u.role === "superadmin" ? (
+                            <span className="text-xs text-[#5d6e86]">Protected</span>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteUser(u.id)}
+                              className="h-8 w-8 text-[#8a9bb3] hover:bg-rose-500/10 hover:text-rose-300"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {visibleUsers.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-8 text-center text-[13px] text-[#8a9bb3]">
+                          No users yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          {/* Audit log */}
+          <Card
+            icon={History}
+            iconClass="text-emerald-300"
+            title="Staff Activity / Audit Log"
+            subtitle="Latest 50 actions across both systems."
+            action={
+              <Button size="sm" variant="outline" onClick={loadData} className={outlineBtn}>
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh
               </Button>
-            </div>
-          </form>
-        </div>
-
-        {/* Users List */}
-        <div className="relative bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/10 p-6 overflow-hidden shadow-xl">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 to-blue-500" />
-          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <Users className="w-5 h-5 text-cyan-400" />
-            Users &amp; System Access
-          </h2>
-          {loading ? (
-            <p className="text-sm text-slate-400">Loading users...</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="border-b border-white/10 text-slate-400">
+            }
+          >
+            <div className="max-h-96 overflow-auto [scrollbar-width:thin] [scrollbar-color:#40536a_#101827]">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 border-b border-[#1d293c] bg-[#0c1322]">
                   <tr>
-                    <th className="py-2.5 pr-4">Username</th>
-                    <th className="py-2.5 pr-4">Full Name</th>
-                    <th className="py-2.5 pr-4">Role</th>
-                    <th className="py-2.5 pr-4">System Access</th>
-                    <th className="py-2.5 pr-4">Feature Permissions</th>
-                    <th className="py-2.5 text-right">Action</th>
+                    <th className={th}>Time</th>
+                    <th className={th}>User</th>
+                    <th className={th}>System</th>
+                    <th className={th}>Action</th>
+                    <th className={th}>Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10">
-                  {users
-                    .filter((u) => u.role !== "superadmin")
-                    .map((u) => (
-                    <tr key={u.id} className="hover:bg-white/5 transition-colors">
-                      <td className="py-3 pr-4 font-semibold text-white">{u.username}</td>
-                      <td className="py-3 pr-4 text-slate-300">{u.full_name}</td>
-                      <td className="py-3 pr-4">
-                        {u.role === "superadmin" ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                            Superadmin (Owner)
-                          </span>
-                        ) : (
-                          <select
-                            className="h-8 rounded border border-white/15 bg-slate-800 text-white px-2 text-xs"
-                            value={u.role || "staff"}
-                            onChange={(e) => handleUpdateUserAccess(u, "role", e.target.value)}
-                          >
-                            <option value="staff">Staff</option>
-                            <option value="admin">Admin</option>
-                          </select>
-                        )}
+                <tbody className="divide-y divide-[#1d293c]">
+                  {auditLogs.map((log) => (
+                    <tr key={log.id} className="transition-colors hover:bg-[#0f1626]">
+                      <td className="whitespace-nowrap px-5 py-3 text-[#8a9bb3]">
+                        {new Date(log.created_at).toLocaleString()}
                       </td>
-                      <td className="py-3 pr-4">
-                        {u.role === "superadmin" ? (
-                          <span className="text-xs text-slate-400">All Systems</span>
-                        ) : (
-                          <select
-                            className="h-8 rounded border border-white/15 bg-slate-800 text-white px-2 text-xs"
-                            value={u.allowed_systems || "both"}
-                            onChange={(e) => handleUpdateUserAccess(u, "allowed_systems", e.target.value)}
-                          >
-                            <option value="both">Both Systems</option>
-                            <option value="cyms">CYMS Only</option>
-                            <option value="warehouse">Warehouse Only</option>
-                          </select>
-                        )}
+                      <td className="px-5 py-3 font-medium text-slate-50">{log.username || "system"}</td>
+                      <td className="px-5 py-3 font-mono text-[11px] uppercase text-[#51d7ed]">
+                        {log.system_name}
                       </td>
-                      <td className="py-3 pr-4">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openPermModal(u)}
-                          className="gap-1.5 bg-white/5 border-white/15 text-slate-200 hover:bg-indigo-500/20 hover:border-indigo-400/40 hover:text-white text-xs"
-                        >
-                          <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
-                          Manage ({(u.permissions || []).length}/{PERMISSIONS_CATALOG.length})
-                        </Button>
-                      </td>
-                      <td className="py-3 text-right">
-                        {u.role === "superadmin" ? (
-                          <span className="text-xs text-slate-500">Protected</span>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteUser(u.id)}
-                            className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        )}
-                      </td>
+                      <td className="px-5 py-3 font-medium text-emerald-300">{log.action}</td>
+                      <td className="px-5 py-3 text-[#c1cddd]">{log.details || "—"}</td>
                     </tr>
                   ))}
+                  {auditLogs.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-5 py-8 text-center text-[13px] text-[#8a9bb3]">
+                        No staff activity recorded yet.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
-          )}
+          </Card>
         </div>
-
-        {/* Staff Activity / Audit Logs */}
-        <div className="relative bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/10 p-6 overflow-hidden shadow-xl">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-cyan-500" />
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-              <History className="w-5 h-5 text-emerald-400" />
-              Staff Activity / Audit Log
-            </h2>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={loadData}
-              className="gap-1.5 bg-white/5 border-white/15 text-slate-200 hover:bg-white/10 text-xs"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </Button>
-          </div>
-          <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="border-b border-white/10 text-slate-400">
-                <tr>
-                  <th className="py-2 pr-4">Time</th>
-                  <th className="py-2 pr-4">User</th>
-                  <th className="py-2 pr-4">System</th>
-                  <th className="py-2 pr-4">Action</th>
-                  <th className="py-2">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10">
-                {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-white/5">
-                    <td className="py-2.5 pr-4 text-slate-400 whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString()}
-                    </td>
-                    <td className="py-2.5 pr-4 font-semibold text-white">{log.username || "system"}</td>
-                    <td className="py-2.5 pr-4 uppercase text-cyan-300">{log.system_name}</td>
-                    <td className="py-2.5 pr-4 font-medium text-emerald-300">{log.action}</td>
-                    <td className="py-2.5 text-slate-300">{log.details || "—"}</td>
-                  </tr>
-                ))}
-                {auditLogs.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
-                      No staff activity recorded yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      </main>
 
       {/* Manage Permissions Modal */}
       {permModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-2xl bg-slate-900 border border-white/15 rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="relative max-h-[90vh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-xl border border-[#263348] bg-[#101827] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#1d293c] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-indigo-400" />
+                <h3 className="flex items-center gap-2 text-base font-semibold text-slate-50">
+                  <KeyRound className="h-4 w-4 text-violet-300" />
                   Permissions for {permModalUser.full_name} ({permModalUser.username})
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="mt-1 text-xs text-[#8a9bb3]">
                   Select which features this user can see and access.
                 </p>
               </div>
@@ -489,38 +540,38 @@ export default function SuperadminSettings() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setPermModalUser(null)}
-                className="text-slate-400 hover:text-white"
+                className="h-8 w-8 text-slate-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* CYMS Permissions */}
-              <div className="bg-blue-500/5 border border-blue-400/20 rounded-xl p-4 space-y-3">
+              <div className="space-y-3 rounded-lg border border-[#263348] bg-[#0c1322] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-blue-300 flex items-center gap-2">
-                    <Container className="w-4 h-4" /> CYMS Features
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#51d7ed]">
+                    <Container className="h-4 w-4" /> CYMS Features
                   </span>
                   <button
                     type="button"
                     onClick={() => toggleSystemAll("cyms")}
-                    className="text-xs text-blue-400 hover:underline"
+                    className="text-xs text-[#8ce9f7] hover:underline"
                   >
                     Toggle All
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5 border-t border-[#1d293c] pt-3">
                   {PERMISSIONS_CATALOG.filter((p) => p.system === "cyms").map((p) => (
                     <label
                       key={p.key}
-                      className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer hover:text-white"
+                      className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#c1cddd] hover:text-white"
                     >
                       <input
                         type="checkbox"
                         checked={selectedPerms.includes(p.key)}
                         onChange={() => togglePerm(p.key)}
-                        className="rounded border-white/20 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                        className="rounded border-[#344257] bg-[#101827] text-cyan-500 focus:ring-cyan-500"
                       />
                       {p.label}
                     </label>
@@ -529,30 +580,30 @@ export default function SuperadminSettings() {
               </div>
 
               {/* Warehouse Permissions */}
-              <div className="bg-cyan-500/5 border border-cyan-400/20 rounded-xl p-4 space-y-3">
+              <div className="space-y-3 rounded-lg border border-[#263348] bg-[#0c1322] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-cyan-300 flex items-center gap-2">
-                    <Snowflake className="w-4 h-4" /> Cooling Warehouse
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#b9a1ff]">
+                    <Snowflake className="h-4 w-4" /> Cooling Warehouse
                   </span>
                   <button
                     type="button"
                     onClick={() => toggleSystemAll("warehouse")}
-                    className="text-xs text-cyan-400 hover:underline"
+                    className="text-xs text-[#d1bfff] hover:underline"
                   >
                     Toggle All
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5 border-t border-[#1d293c] pt-3">
                   {PERMISSIONS_CATALOG.filter((p) => p.system === "warehouse").map((p) => (
                     <label
                       key={p.key}
-                      className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer hover:text-white"
+                      className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#c1cddd] hover:text-white"
                     >
                       <input
                         type="checkbox"
                         checked={selectedPerms.includes(p.key)}
                         onChange={() => togglePerm(p.key)}
-                        className="rounded border-white/20 bg-slate-800 text-cyan-500 focus:ring-cyan-500"
+                        className="rounded border-[#344257] bg-[#101827] text-violet-500 focus:ring-violet-500"
                       />
                       {p.label}
                     </label>
@@ -561,7 +612,7 @@ export default function SuperadminSettings() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
+            <div className="flex justify-end gap-2 border-t border-[#1d293c] pt-4">
               <Button
                 variant="ghost"
                 onClick={() => setPermModalUser(null)}
@@ -572,7 +623,7 @@ export default function SuperadminSettings() {
               <Button
                 onClick={handleSavePermissions}
                 disabled={savingPerms}
-                className="bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white"
+                className="bg-[#7445d6] text-white hover:bg-[#8557e5]"
               >
                 {savingPerms ? "Saving..." : "Save Permissions"}
               </Button>

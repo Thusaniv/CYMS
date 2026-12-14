@@ -21,7 +21,7 @@ const navItems = [
   { title: "Reports", url: "/warehouse/reports", icon: BarChart3, permission: "warehouse.reports" },
   { title: "Item Master", url: "/warehouse/item-master", icon: Package, permission: "warehouse.item_master" },
   { title: "Slab Pricing", url: "/warehouse/slabs", icon: Layers, permission: "warehouse.slabs" },
-  { title: "Settings & Print", url: "/warehouse/settings", icon: Settings, permission: "warehouse.settings" },
+  { title: "Settings", url: "/warehouse/settings", icon: Settings, permission: "warehouse.settings" },
 ];
 
 export function WarehouseSidebar(props) {
