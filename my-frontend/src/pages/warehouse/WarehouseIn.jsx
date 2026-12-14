@@ -5,10 +5,22 @@ import { useState } from "react";
 
 export default function WarehouseIn() {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [editingItem, setEditingItem] = useState(null);
+
   return (
     <WarehouseLayout>
       <div className="mx-auto max-w-7xl">
-        <IncomingStockTable refreshKey={refreshKey} action={<CoolingStoreInModal onCreated={() => setRefreshKey((key) => key + 1)} />} />
+        <IncomingStockTable
+          refreshKey={refreshKey}
+          onEdit={(item) => setEditingItem(item)}
+          action={
+            <CoolingStoreInModal
+              editingItem={editingItem}
+              onCancelEdit={() => setEditingItem(null)}
+              onCreated={() => setRefreshKey((key) => key + 1)}
+            />
+          }
+        />
       </div>
     </WarehouseLayout>
   );

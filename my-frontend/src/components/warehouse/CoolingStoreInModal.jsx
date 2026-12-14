@@ -23,13 +23,39 @@ import {
 } from "lucide-react";
 import { printGatePassSlip } from "../../lib/printGatePass";
 
-export default function CoolingStoreInModal({ onCreated }) {
+const emptyForm = () => ({
+  owner_type: "internal",
+  customer_id: "",
+  item_master_id: "",
+  item_name: "",
+  category: "",
+  quantity: "",
+  unit: "boxes",
+  storage_temp: "-18°C",
+  storage_location: "",
+  in_date: new Date().toISOString().slice(0, 10),
+  expected_out_date: "",
+  lorry_no: "",
+  driver_name: "",
+  notes: "",
+});
+
+export default function CoolingStoreInModal({ onCreated, editingItem = null, onCancelEdit }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const [units, setUnits] = useState([
+    { name: "boxes", label: "Boxes" },
+    { name: "kg", label: "Kg" },
+    { name: "pallets", label: "Pallets" },
+    { name: "bags", label: "Bags" },
+    { name: "crates", label: "Crates" },
+  ]);
   const [submitting, setSubmitting] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
+  const [autoPromptPrint, setAutoPromptPrint] = useState(true);
+  const [printPromptData, setPrintPromptData] = useState(null);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({
@@ -48,22 +74,29 @@ export default function CoolingStoreInModal({ onCreated }) {
     default_temp: "-18°C",
   });
 
-  const [form, setForm] = useState({
-    owner_type: "internal",
-    customer_id: "",
-    item_master_id: "",
-    item_name: "",
-    category: "",
-    quantity: "",
-    unit: "boxes",
-    storage_temp: "-18°C",
-    storage_location: "",
-    in_date: new Date().toISOString().slice(0, 10),
-    expected_out_date: "",
-    lorry_no: "",
-    driver_name: "",
-    notes: "",
-  });
+  const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    if (editingItem) {
+      setForm({
+        owner_type: editingItem.owner_type || "internal",
+        customer_id: editingItem.customer_id ? String(editingItem.customer_id) : "",
+        item_master_id: editingItem.item_master_id ? String(editingItem.item_master_id) : "",
+        item_name: editingItem.item_name || "",
+        category: editingItem.category || "",
+        quantity: editingItem.quantity ?? "",
+        unit: editingItem.unit || "boxes",
+        storage_temp: editingItem.storage_temp || "-18°C",
+        storage_location: editingItem.storage_location || "",
+        in_date: editingItem.in_date ? String(editingItem.in_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+        expected_out_date: editingItem.expected_out_date ? String(editingItem.expected_out_date).slice(0, 10) : "",
+        lorry_no: editingItem.lorry_no || "",
+        driver_name: editingItem.driver_name || "",
+        notes: editingItem.notes || "",
+      });
+      setOpen(true);
+    }
+  }, [editingItem]);
 
   const loadCustomers = () => {
     api
@@ -78,6 +111,22 @@ export default function CoolingStoreInModal({ onCreated }) {
       .get("/warehouse/item-master")
       .then((res) => setItemMaster(res.data))
       .catch(console.error);
+    api
+      .get("/warehouse/units")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) setUnits(res.data);
+      })
+      .catch(console.error);
+    api
+      .get("/warehouse/print-templates")
+      .then((res) => {
+        const list = res.data || [];
+        const tpl =
+          list.find((t) => (t.doc_type === "gate_pass_in" || t.template_key === "gate_pass_in") && Boolean(t.is_default)) ||
+          list.find((t) => t.doc_type === "gate_pass_in" || t.template_key === "gate_pass_in");
+        setAutoPromptPrint(tpl ? tpl.auto_prompt_print !== false : true);
+      })
+      .catch(() => {});
   }, []);
 
   const handleQuickCreateCustomer = async () => {
@@ -164,28 +213,42 @@ export default function CoolingStoreInModal({ onCreated }) {
     setSubmitting(true);
     setCreatedResult(null);
     try {
+      if (editingItem) {
+        await api.put(`/warehouse/items/${editingItem.id}`, form);
+        toast({
+          title: "Updated",
+          description: `Batch ${editingItem.batch_code} updated`,
+        });
+        setForm(emptyForm());
+        setOpen(false);
+        onCancelEdit?.();
+        onCreated?.();
+        return;
+      }
+
       const submittedForm = { ...form };
       const res = await api.post("/warehouse/items", form);
       const selectedCust = customers.find(
         (c) => String(c.id) === String(submittedForm.customer_id),
       );
+      const printPayload = res.data.gatePass
+        ? {
+            pass_no: res.data.gatePass.pass_no,
+            pass_type: "in",
+            batch_code: res.data.batch_code,
+            item_name: submittedForm.item_name,
+            quantity_moved: submittedForm.quantity,
+            unit: submittedForm.unit,
+            customer_name: selectedCust?.name || null,
+            customer_phone: selectedCust?.phone || null,
+            lorry_no: submittedForm.lorry_no,
+            person_name: submittedForm.driver_name || "Driver / Customer",
+            status: "active",
+          }
+        : null;
       setCreatedResult({
         ...res.data,
-        printData: res.data.gatePass
-          ? {
-              pass_no: res.data.gatePass.pass_no,
-              pass_type: "in",
-              batch_code: res.data.batch_code,
-              item_name: submittedForm.item_name,
-              quantity_moved: submittedForm.quantity,
-              unit: submittedForm.unit,
-              customer_name: selectedCust?.name || null,
-              customer_phone: selectedCust?.phone || null,
-              lorry_no: submittedForm.lorry_no,
-              person_name: submittedForm.driver_name || "Driver / Customer",
-              status: "active",
-            }
-          : null,
+        printData: printPayload,
       });
       toast({
         title: "Stored in Cooling Warehouse",
@@ -202,6 +265,9 @@ export default function CoolingStoreInModal({ onCreated }) {
         notes: "",
       });
       setOpen(false);
+      if (autoPromptPrint && printPayload) {
+        setPrintPromptData(printPayload);
+      }
       onCreated?.();
     } catch (err) {
       toast({
@@ -219,18 +285,30 @@ export default function CoolingStoreInModal({ onCreated }) {
       <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
-          if (!submitting) setOpen(nextOpen);
+          if (!submitting) {
+            setOpen(nextOpen);
+            if (!nextOpen) {
+              setForm(emptyForm());
+              onCancelEdit?.();
+            }
+          }
         }}
       >
         <DialogTrigger asChild>
-          <Button className="incoming-register-button gap-2">
+          <Button
+            className="incoming-register-button gap-2"
+            onClick={() => {
+              onCancelEdit?.();
+              setForm(emptyForm());
+            }}
+          >
             <PackagePlus className="h-4 w-4" /> Register Cooling Store IN
           </Button>
         </DialogTrigger>
         <DialogContent className="cooling-in-modal [--background:0_0%_100%] [--foreground:220_20%_16%] [--card:0_0%_100%] [--card-foreground:220_20%_16%] [--muted:220_20%_97%] [--muted-foreground:220_9%_46%] [--border:220_13%_91%] [--input:220_13%_85%] [--primary:259_80%_56%] [--primary-foreground:0_0%_100%] [--accent:220_20%_96%] [--accent-foreground:220_20%_16%] [--ring:259_80%_56%] [color-scheme:light] !w-[calc(100%-32px)] !max-h-[90dvh] !overflow-y-auto !rounded-xl !bg-slate-50 [&_input]:text-[13px] [&_select]:text-[13px] !max-w-[760px]  max-h-[90dvh] max-w-4xl gap-0 overflow-y-auto rounded-xl border-[#e1e4e8] bg-white p-0 text-[#1f2937]">
           <DialogHeader className="cooling-form-header [&_h2]:[font-size:18px] [&_h2]:[line-height:1.4] [&_h2]:[color:#0f172a] [&_p]:[margin-top:4px] [&_p]:[font-size:12px] [&_p]:[line-height:1.5] [&_p]:[color:#64748b] [padding:18px_48px_16px_22px] [border-bottom:1px_solid_#e2e8f0] [background:#fff]">
             <DialogTitle className="text- font-semibold text-[#1f2937]">
-              Register Cooling Store IN
+              {editingItem ? `Edit Cooling Store IN (${editingItem.batch_code})` : "Register Cooling Store IN"}
             </DialogTitle>
             <DialogDescription className="pt5xl-1 text-[13px] text-[#6b7280]">
               Add own store stock or outside customer goods. A batch and cooling
@@ -504,11 +582,11 @@ export default function CoolingStoreInModal({ onCreated }) {
                           })
                         }
                       >
-                        <option value="boxes">Boxes</option>
-                        <option value="kg">Kg</option>
-                        <option value="pallets">Pallets</option>
-                        <option value="bags">Bags</option>
-                        <option value="crates">Crates</option>
+                        {units.map((u) => (
+                          <option key={u.name} value={u.name}>
+                            {u.label}
+                          </option>
+                        ))}
                       </select>
                       <Input
                         className="h-8 text-xs bg-white"
@@ -586,11 +664,11 @@ export default function CoolingStoreInModal({ onCreated }) {
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                   >
-                    <option value="boxes">Boxes</option>
-                    <option value="kg">Kg</option>
-                    <option value="pallets">Pallets</option>
-                    <option value="bags">Bags</option>
-                    <option value="crates">Crates</option>
+                    {units.map((u) => (
+                      <option key={u.name} value={u.name}>
+                        {u.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -699,10 +777,37 @@ export default function CoolingStoreInModal({ onCreated }) {
                 disabled={submitting}
                 className="cooling-form-submit w-full h-10 text-[13px] font-semibold text-white shadow-sm"
               >
-                {submitting ? "Saving..." : "Register Cooling Store IN"}
+                {submitting ? "Saving..." : editingItem ? "Save Changes" : "Register Cooling Store IN"}
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(printPromptData)} onOpenChange={(next) => !next && setPrintPromptData(null)}>
+        <DialogContent className="cooling-in-modal inventory-edit-modal">
+          <DialogHeader className="cooling-form-header">
+            <DialogTitle>Print Token / Gate Pass?</DialogTitle>
+            <DialogDescription>
+              Cooling Store IN saved ({printPromptData?.pass_no}). Would you like to print it now?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 px-6 pb-6">
+            <Button type="button" variant="outline" onClick={() => setPrintPromptData(null)}>
+              Not Now (Print Later)
+            </Button>
+            <Button
+              type="button"
+              className="gap-1.5"
+              onClick={() => {
+                const payload = printPromptData;
+                setPrintPromptData(null);
+                printGatePassSlip(payload);
+              }}
+            >
+              <Printer className="w-4 h-4" /> Print Now
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

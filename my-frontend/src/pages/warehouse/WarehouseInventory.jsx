@@ -1,4 +1,4 @@
-import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
+﻿import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
 import InventoryTable from "../../components/warehouse/InventoryTable";
 
 export default function WarehouseInventory() {

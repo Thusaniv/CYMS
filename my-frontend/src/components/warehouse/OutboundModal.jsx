@@ -51,13 +51,18 @@ export default function OutboundModal({ onCreated }) {
   const { toast } = useToast();
   const [activePath, setActivePath] = useState("direct_to_store");
   const [items, setItems] = useState([]);
+  const [slabPlans, setSlabPlans] = useState([]);
   const [slabPreview, setSlabPreview] = useState(null);
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [open, setOpen] = useState(false);
+  const [autoPromptPrint, setAutoPromptPrint] = useState(true);
+  const [printTemplates, setPrintTemplates] = useState([]);
+  const [printPromptData, setPrintPromptData] = useState(null);
 
   const [form, setForm] = useState({
     item_id: "",
+    slab_plan_id: "",
     quantity_out: "",
     out_date: new Date().toISOString().slice(0, 10),
     invoice_no: "",
@@ -78,6 +83,14 @@ export default function OutboundModal({ onCreated }) {
 
   useEffect(() => {
     loadItems();
+    api
+      .get("/warehouse/slab-plans")
+      .then((res) => setSlabPlans(res.data || []))
+      .catch(console.error);
+    api
+      .get("/warehouse/print-templates")
+      .then((res) => setPrintTemplates(res.data || []))
+      .catch(() => {});
   }, []);
 
   const currentPathMeta = PATHS.find((p) => p.id === activePath);
@@ -91,6 +104,19 @@ export default function OutboundModal({ onCreated }) {
   const selectedItem = availableItems.find(
     (i) => String(i.id) === String(form.item_id),
   );
+
+  // Auto-select default slab plan when item changes in Path 3
+  useEffect(() => {
+    if (activePath !== "outside_customer_pickup" || !selectedItem || slabPlans.length === 0) return;
+    const itemName = String(selectedItem.item_name || "").trim().toLowerCase();
+    const matched =
+      slabPlans.find((p) => String(p.default_item_name || "").trim().toLowerCase() === itemName) ||
+      slabPlans.find((p) => p.is_default) ||
+      slabPlans[0];
+    if (matched) {
+      setForm((prev) => ({ ...prev, slab_plan_id: String(matched.id) }));
+    }
+  }, [activePath, form.item_id, slabPlans]);
 
   // Auto-calculate slab preview for Path 3
   useEffect(() => {
@@ -106,6 +132,8 @@ export default function OutboundModal({ onCreated }) {
             inDate: String(selectedItem.in_date).slice(0, 10),
             outDate: form.out_date,
             quantity: form.quantity_out,
+            item_name: selectedItem.item_name,
+            plan_id: form.slab_plan_id || undefined,
           },
         })
         .then((res) => setSlabPreview(res.data))
@@ -113,7 +141,7 @@ export default function OutboundModal({ onCreated }) {
     } else {
       setSlabPreview(null);
     }
-  }, [activePath, selectedItem, form.out_date, form.quantity_out]);
+  }, [activePath, selectedItem, form.out_date, form.quantity_out, form.slab_plan_id]);
 
   const handlePathChange = (pathId) => {
     setActivePath(pathId);
@@ -133,32 +161,35 @@ export default function OutboundModal({ onCreated }) {
         ...form,
         outbound_path: activePath,
       });
+      const printPayload = res.data.passNo
+        ? {
+            pass_no: res.data.passNo,
+            pass_type:
+              activePath === "direct_to_store"
+                ? "out_store"
+                : activePath === "store_invoice_pickup"
+                  ? "out_invoice"
+                  : "out_outside",
+            batch_code: itemSnapshot?.batch_code,
+            item_name: itemSnapshot?.item_name,
+            quantity_moved: submittedForm.quantity_out,
+            unit: itemSnapshot?.unit,
+            customer_name: itemSnapshot?.customer_name,
+            customer_phone: itemSnapshot?.customer_phone,
+            invoice_ref: submittedForm.invoice_no,
+            lorry_no: submittedForm.lorry_no,
+            person_name: submittedForm.person_name || "Store Staff",
+            person_id_no: submittedForm.person_id_no,
+            slab_days: res.data.daysStored,
+            slab_amount: res.data.totalCharge,
+            payment_method: submittedForm.payment_method,
+            payment_status: submittedForm.payment_status,
+            status: "active",
+          }
+        : null;
       setResult({
         ...res.data,
-        printData: res.data.passNo
-          ? {
-              pass_no: res.data.passNo,
-              pass_type:
-                activePath === "direct_to_store"
-                  ? "out_store"
-                  : activePath === "store_invoice_pickup"
-                    ? "out_invoice"
-                    : "out_outside",
-              batch_code: itemSnapshot?.batch_code,
-              item_name: itemSnapshot?.item_name,
-              quantity_moved: submittedForm.quantity_out,
-              unit: itemSnapshot?.unit,
-              customer_name: itemSnapshot?.customer_name,
-              customer_phone: itemSnapshot?.customer_phone,
-              invoice_ref: submittedForm.invoice_no,
-              lorry_no: submittedForm.lorry_no,
-              person_name: submittedForm.person_name || "Store Staff",
-              person_id_no: submittedForm.person_id_no,
-              slab_days: res.data.daysStored,
-              slab_amount: res.data.totalCharge,
-              status: "active",
-            }
-          : null,
+        printData: printPayload,
       });
       toast({
         title: "Outbound Processed",
@@ -178,6 +209,15 @@ export default function OutboundModal({ onCreated }) {
       });
       loadItems();
       setOpen(false);
+      const docKey =
+        activePath === "outside_customer_pickup" ? "path3_receipt" : "gate_pass_out";
+      const activeTpl =
+        printTemplates.find((t) => (t.doc_type === docKey || t.template_key === docKey) && Boolean(t.is_default)) ||
+        printTemplates.find((t) => t.doc_type === docKey || t.template_key === docKey);
+      const shouldPrompt = activeTpl ? activeTpl.auto_prompt_print !== false : autoPromptPrint;
+      if (shouldPrompt && printPayload) {
+        setPrintPromptData(printPayload);
+      }
       onCreated?.();
     } catch (err) {
       toast({
@@ -371,6 +411,24 @@ export default function OutboundModal({ onCreated }) {
               </div>
 
               {/* Live Slab Calculation & Payment for Path 3 */}
+              {activePath === "outside_customer_pickup" && slabPlans.length > 0 && (
+                <div>
+                  <Label className="text-xs font-semibold">Slab Plan (Auto-selected by Item, changeable)</Label>
+                  <select
+                    className="w-full h-10 mt-1 rounded-md border border-input bg-background px-3 text-sm"
+                    value={form.slab_plan_id}
+                    onChange={(e) => setForm({ ...form, slab_plan_id: e.target.value })}
+                  >
+                    {slabPlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.plan_name}
+                        {p.default_item_name ? ` (Default: ${p.default_item_name})` : p.is_default ? " (System Default)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {activePath === "outside_customer_pickup" && slabPreview && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4">
                   <div className="flex items-start gap-3">
@@ -382,9 +440,9 @@ export default function OutboundModal({ onCreated }) {
                       <p className="mt-1">
                         Stored for{" "}
                         <strong>{slabPreview.daysStored} days</strong> (
-                        {slabPreview.slabDescription}) @{" "}
-                        <strong>Rs. {slabPreview.ratePerDay}/day/unit</strong> ×{" "}
-                        {form.quantity_out} {selectedItem?.unit} ={" "}
+                        {slabPreview.slabItem} • {slabPreview.slabDescription}) @{" "}
+                        <strong>Rs. {slabPreview.ratePerUnit ?? slabPreview.ratePerDay}/{selectedItem?.unit || "unit"}</strong>{" "}
+                        × {form.quantity_out} {selectedItem?.unit} ={" "}
                         <strong className="text-base">
                           Rs. {slabPreview.totalCharge.toFixed(2)}
                         </strong>
@@ -444,6 +502,33 @@ export default function OutboundModal({ onCreated }) {
                   : "Confirm Outbound & Issue Gate Pass"}
               </Button>
             </form>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(printPromptData)} onOpenChange={(next) => !next && setPrintPromptData(null)}>
+        <DialogContent className="cooling-in-modal inventory-edit-modal">
+          <DialogHeader className="cooling-form-header">
+            <DialogTitle>Print Gate Pass / Receipt?</DialogTitle>
+            <DialogDescription>
+              Outbound saved ({printPromptData?.pass_no}). Would you like to print it now?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 px-6 pb-6">
+            <Button type="button" variant="outline" onClick={() => setPrintPromptData(null)}>
+              Not Now (Print Later)
+            </Button>
+            <Button
+              type="button"
+              className="gap-1.5"
+              onClick={() => {
+                const payload = printPromptData;
+                setPrintPromptData(null);
+                printGatePassSlip(payload);
+              }}
+            >
+              <Printer className="w-4 h-4" /> Print Now
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

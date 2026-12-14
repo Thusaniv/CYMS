@@ -20,6 +20,7 @@ import {
   Star,
   Pencil,
   X,
+  Scale,
 } from "lucide-react";
 
 const DOC_TYPE_OPTIONS = [
@@ -84,19 +85,25 @@ export default function WarehouseSettings() {
   const [seriesList, setSeriesList] = useState([]);
   const [savingKey, setSavingKey] = useState(null);
 
+  // Units
+  const [units, setUnits] = useState([]);
+  const [newUnitLabel, setNewUnitLabel] = useState("");
+  const [savingUnit, setSavingUnit] = useState(false);
+
   const loadAll = async () => {
     try {
-      const [compRes, tplRes, nsRes] = await Promise.all([
+      const [compRes, tplRes, nsRes, unitRes] = await Promise.all([
         api.get("/warehouse/company-settings"),
         api.get("/warehouse/print-templates"),
         api.get("/warehouse/number-series"),
+        api.get("/warehouse/units"),
       ]);
       setCompany(compRes.data || {});
       setTemplates((tplRes.data || []).filter((t) => t.template_key !== "report_header"));
       setSeriesList(nsRes.data || []);
+      setUnits(unitRes.data || []);
     } catch (err) {
       console.error(err);
-      toast({ title: "Settings unavailable", description: "Could not load warehouse settings. Please try again.", variant: "destructive" });
     }
   };
 
@@ -210,27 +217,60 @@ export default function WarehouseSettings() {
     }
   };
 
+  const handleCreateUnit = async (e) => {
+    e.preventDefault();
+    if (!newUnitLabel.trim()) {
+      toast({ title: "Required", description: "Please enter a unit name", variant: "destructive" });
+      return;
+    }
+    setSavingUnit(true);
+    try {
+      await api.post("/warehouse/units", { label: newUnitLabel.trim() });
+      setNewUnitLabel("");
+      toast({ title: "Added", description: "Unit added successfully" });
+      loadAll();
+    } catch (err) {
+      toast({ title: "Error", description: err.response?.data?.message || "Failed to add unit", variant: "destructive" });
+    } finally {
+      setSavingUnit(false);
+    }
+  };
+
+  const handleDeleteUnit = async (unit) => {
+    if (!window.confirm(`Delete unit "${unit.label}"?`)) return;
+    try {
+      await api.delete(`/warehouse/units/${unit.id}`);
+      toast({ title: "Deleted", description: `${unit.label} removed` });
+      loadAll();
+    } catch {
+      toast({ title: "Error", description: "Failed to delete unit", variant: "destructive" });
+    }
+  };
+
   return (
     <WarehouseLayout>
       <div className="mx-auto max-w-7xl space-y-4">
-        <section className="rounded-xl border border-slate-200 border-l-4 border-l-violet-500 bg-white px-5 py-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3.5">
+        {/* Mudith-style Clean Header + Breadcrumb */}
+        <section className="incoming-header rounded-xl border border-slate-200 border-l-4 border-l-violet-500 bg-white px-5 py-4 shadow-sm [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:text-slate-900 [&_p]:mt-1 [&_p]:text-xs [&_p]:text-slate-500">
+          <div className="incoming-header-row flex flex-wrap items-center justify-between gap-3.5">
             <div>
-              <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-2 text-[11px] font-medium text-slate-500">
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb mb-[7px] flex items-center gap-2 text-[11px] font-medium text-slate-500 [&_a]:text-slate-400 [&_a:hover]:text-violet-600">
                 <Link to="/warehouse/dashboard" aria-label="Warehouse dashboard">
                   <Home size={16} />
                 </Link>
                 <ChevronRight size={14} />
                 <span>Settings &amp; Print</span>
               </nav>
-              <h1 className="text-[17px] font-bold text-slate-900">Settings &amp; Print</h1>
-              <p className="mt-1 text-xs text-slate-500">Manage company details and prepare print formats.</p>
+              <h1>Settings &amp; Print</h1>
+              <p>Manage company details, no-code print formats and number series.</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: "company", label: "Company Details", icon: Building2 },
                 { id: "print", label: "Visual Print Formats", icon: LayoutTemplate },
+                { id: "series", label: "Number Series", icon: Hash },
+                { id: "units", label: "Units", icon: Scale },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -250,13 +290,9 @@ export default function WarehouseSettings() {
           </div>
         </section>
 
-        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Print formats can be designed and previewed here. Applying them to warehouse print actions and configuring number series is not available yet.
-        </p>
-
         {/* TAB 1: COMPANY DETAILS */}
         {activeTab === "company" && (
-          <form onSubmit={handleSaveCompany} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <form onSubmit={handleSaveCompany} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Company Details Control</h2>
@@ -372,7 +408,7 @@ export default function WarehouseSettings() {
 
         {/* TAB 2: VISUAL PRINT FORMATS MANAGER */}
         {activeTab === "print" && (
-          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Visual Print Formats</h2>
@@ -517,6 +553,40 @@ export default function WarehouseSettings() {
                           {elCount} visual elements
                         </span>
                       </div>
+
+                      <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 cursor-pointer">
+                        <span className="font-medium">Auto-ask to print on save</span>
+                        <input
+                          type="checkbox"
+                          checked={t.auto_prompt_print !== false}
+                          onChange={async (e) => {
+                            const next = e.target.checked;
+                            setTemplates((prev) =>
+                              prev.map((item) =>
+                                item.template_key === t.template_key
+                                  ? { ...item, auto_prompt_print: next }
+                                  : item
+                              )
+                            );
+                            try {
+                              await api.patch(`/warehouse/print-templates/${t.template_key}/auto-prompt`, {
+                                auto_prompt_print: next,
+                              });
+                              toast({
+                                title: "Saved",
+                                description: `${t.title}: auto-print prompt ${next ? "enabled" : "disabled"}`,
+                              });
+                            } catch {
+                              toast({
+                                title: "Error",
+                                description: "Failed to update setting",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                          className="h-3.5 w-3.5 rounded border-slate-300"
+                        />
+                      </label>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
@@ -564,7 +634,7 @@ export default function WarehouseSettings() {
         {activeTab === "series" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {seriesList.map((s) => (
-              <div key={s.series_key} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 shadow-sm space-y-4">
+              <div key={s.series_key} className="incoming-list rounded-xl border border-slate-300 bg-white p-5 shadow-sm space-y-4 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
                 <div className="flex items-center justify-between border-b pb-3">
                   <div>
                     <h2 className="font-bold text-base">{s.label}</h2>
@@ -674,6 +744,54 @@ export default function WarehouseSettings() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* TAB 4: UNITS */}
+        {activeTab === "units" && (
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Units of Measurement</h2>
+                <p className="text-xs text-slate-500">
+                  Manage units (e.g. Boxes, Kg, Cartons, Tons, Trays) used in Item Master and Cooling Store IN.
+                </p>
+              </div>
+              <form onSubmit={handleCreateUnit} className="flex items-center gap-2">
+                <Input
+                  className="h-9 w-52"
+                  placeholder="e.g. Cartons, Tons, Pieces"
+                  value={newUnitLabel}
+                  onChange={(e) => setNewUnitLabel(e.target.value)}
+                />
+                <Button type="submit" disabled={savingUnit} className="h-9 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                  <Plus className="w-4 h-4" />
+                  {savingUnit ? "Adding..." : "Add Unit"}
+                </Button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              {units.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{u.label}</div>
+                    <div className="text-[11px] text-slate-500">{u.name}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteUnit(u)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    title={`Delete ${u.label}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

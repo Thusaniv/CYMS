@@ -1,0 +1,14 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Keep /api requests routed to the Node.js (Passenger) backend
+  RewriteRule ^api(/.*)?$ - [L]
+
+  # Serve existing static files and directories directly
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+
+  # Fallback all React Router routes to index.html
+  RewriteRule ^ index.html [L]
+</IfModule>

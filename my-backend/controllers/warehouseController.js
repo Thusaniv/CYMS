@@ -2,109 +2,7 @@ const Warehouse = require("../models/Warehouse");
 const AuditLog = require("../models/AuditLog");
 const NumberSeries = require("../models/NumberSeries");
 const PrintConfig = require("../models/PrintConfig");
-
-exports.getNumberSeries = async (req, res) => {
-  try {
-    const list = await NumberSeries.getAll();
-    res.json(list);
-  } catch (err) {
-    console.error("GET NUMBER SERIES ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.updateNumberSeries = async (req, res) => {
-  try {
-    const ok = await NumberSeries.update(req.params.key, req.body);
-    if (!ok) return res.status(404).json({ message: "Number series not found" });
-    await AuditLog.log(
-      req,
-      "warehouse",
-      "UPDATE_NUMBER_SERIES",
-      `Updated ${req.params.key}: mode=${req.body.mode}, prefix=${req.body.prefix}, suffix=${req.body.suffix}, reset=${req.body.reset_type}`
-    );
-    res.json({ message: "Number series updated" });
-  } catch (err) {
-    console.error("UPDATE NUMBER SERIES ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.getCompanySettings = async (req, res) => {
-  try {
-    const settings = await PrintConfig.getCompanySettings();
-    res.json(settings);
-  } catch (err) {
-    console.error("GET COMPANY SETTINGS ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.saveCompanySettings = async (req, res) => {
-  try {
-    const saved = await PrintConfig.saveCompanySettings(req.body);
-    await AuditLog.log(req, "warehouse", "UPDATE_COMPANY_SETTINGS", `Updated company details (${saved.company_name})`);
-    res.json(saved);
-  } catch (err) {
-    console.error("SAVE COMPANY SETTINGS ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.getPrintTemplates = async (req, res) => {
-  try {
-    const list = await PrintConfig.getTemplates();
-    res.json(list);
-  } catch (err) {
-    console.error("GET PRINT TEMPLATES ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.updatePrintTemplate = async (req, res) => {
-  try {
-    const ok = await PrintConfig.updateTemplate(req.params.key, req.body);
-    if (!ok) return res.status(404).json({ message: "Print template not found" });
-    await AuditLog.log(req, "warehouse", "UPDATE_PRINT_TEMPLATE", `Updated print template ${req.params.key}`);
-    res.json({ message: "Print template saved" });
-  } catch (err) {
-    console.error("UPDATE PRINT TEMPLATE ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.createPrintTemplate = async (req, res) => {
-  try {
-    const created = await PrintConfig.createTemplate(req.body);
-    await AuditLog.log(req, "warehouse", "CREATE_PRINT_TEMPLATE", `Created print template ${created.template_key}`);
-    res.status(201).json(created);
-  } catch (err) {
-    console.error("CREATE PRINT TEMPLATE ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.setDefaultPrintTemplate = async (req, res) => {
-  try {
-    const ok = await PrintConfig.setDefaultTemplate(req.params.key);
-    if (!ok) return res.status(404).json({ message: "Print template not found" });
-    res.json({ message: "Default print template updated" });
-  } catch (err) {
-    console.error("SET DEFAULT PRINT TEMPLATE ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-exports.deletePrintTemplate = async (req, res) => {
-  try {
-    const ok = await PrintConfig.deleteTemplate(req.params.key);
-    if (!ok) return res.status(400).json({ message: "Cannot delete default or missing template" });
-    res.json({ message: "Print template deleted" });
-  } catch (err) {
-    console.error("DELETE PRINT TEMPLATE ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
+const WarehouseUnit = require("../models/WarehouseUnit");
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -202,13 +100,64 @@ exports.deleteSlab = async (req, res) => {
   }
 };
 
+exports.getSlabPlans = async (req, res) => {
+  try {
+    const plans = await Warehouse.getSlabPlans();
+    res.json(plans);
+  } catch (err) {
+    console.error("GET SLAB PLANS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createSlabPlan = async (req, res) => {
+  try {
+    const id = await Warehouse.createSlabPlan(req.body);
+    await AuditLog.log(req, "warehouse", "CREATE_SLAB_PLAN", `Created slab plan ${req.body.plan_name}`);
+    res.status(201).json({ id, message: "Slab plan created" });
+  } catch (err) {
+    console.error("CREATE SLAB PLAN ERROR:", err);
+    res.status(400).json({ message: err.message || "Server error" });
+  }
+};
+
+exports.updateSlabPlan = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateSlabPlan(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Slab plan not found" });
+    await AuditLog.log(req, "warehouse", "UPDATE_SLAB_PLAN", `Updated slab plan #${req.params.id}`);
+    res.json({ message: "Slab plan updated" });
+  } catch (err) {
+    console.error("UPDATE SLAB PLAN ERROR:", err);
+    res.status(400).json({ message: err.message || "Server error" });
+  }
+};
+
+exports.deleteSlabPlan = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteSlabPlan(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Slab plan not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_SLAB_PLAN", `Deleted slab plan #${req.params.id}`);
+    res.json({ message: "Slab plan deleted" });
+  } catch (err) {
+    console.error("DELETE SLAB PLAN ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 exports.previewSlabCharge = async (req, res) => {
   try {
-    const { inDate, outDate, quantity } = req.query;
+    const { inDate, outDate, quantity, item_name, plan_id } = req.query;
     if (!inDate || !outDate) {
       return res.status(400).json({ message: "inDate and outDate are required" });
     }
-    const calc = await Warehouse.calculateSlabCharge(inDate, outDate, quantity || 1);
+    const calc = await Warehouse.calculateSlabCharge(
+      inDate,
+      outDate,
+      quantity || 1,
+      item_name || null,
+      plan_id || null
+    );
     res.json(calc);
   } catch (err) {
     console.error("PREVIEW SLAB ERROR:", err);
@@ -399,6 +348,160 @@ exports.getReport = async (req, res) => {
     res.json(report);
   } catch (err) {
     console.error("GET WAREHOUSE REPORT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getNumberSeries = async (req, res) => {
+  try {
+    const list = await NumberSeries.getAll();
+    res.json(list);
+  } catch (err) {
+    console.error("GET NUMBER SERIES ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateNumberSeries = async (req, res) => {
+  try {
+    const ok = await NumberSeries.update(req.params.key, req.body);
+    if (!ok) return res.status(404).json({ message: "Number series not found" });
+    await AuditLog.log(
+      req,
+      "warehouse",
+      "UPDATE_NUMBER_SERIES",
+      `Updated ${req.params.key}: mode=${req.body.mode}, prefix=${req.body.prefix}, suffix=${req.body.suffix}, reset=${req.body.reset_type}`
+    );
+    res.json({ message: "Number series updated" });
+  } catch (err) {
+    console.error("UPDATE NUMBER SERIES ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getCompanySettings = async (req, res) => {
+  try {
+    const settings = await PrintConfig.getCompanySettings();
+    res.json(settings);
+  } catch (err) {
+    console.error("GET COMPANY SETTINGS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.saveCompanySettings = async (req, res) => {
+  try {
+    const saved = await PrintConfig.saveCompanySettings(req.body);
+    await AuditLog.log(req, "warehouse", "UPDATE_COMPANY_SETTINGS", `Updated company details (${saved.company_name})`);
+    res.json(saved);
+  } catch (err) {
+    console.error("SAVE COMPANY SETTINGS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getPrintTemplates = async (req, res) => {
+  try {
+    const list = await PrintConfig.getTemplates();
+    res.json(list);
+  } catch (err) {
+    console.error("GET PRINT TEMPLATES ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updatePrintTemplate = async (req, res) => {
+  try {
+    const ok = await PrintConfig.updateTemplate(req.params.key, req.body);
+    if (!ok) return res.status(404).json({ message: "Print template not found" });
+    await AuditLog.log(req, "warehouse", "UPDATE_PRINT_TEMPLATE", `Updated print template ${req.params.key}`);
+    res.json({ message: "Print template saved" });
+  } catch (err) {
+    console.error("UPDATE PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createPrintTemplate = async (req, res) => {
+  try {
+    const created = await PrintConfig.createTemplate(req.body);
+    await AuditLog.log(req, "warehouse", "CREATE_PRINT_TEMPLATE", `Created print template ${created.template_key}`);
+    res.status(201).json(created);
+  } catch (err) {
+    console.error("CREATE PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.setDefaultPrintTemplate = async (req, res) => {
+  try {
+    const ok = await PrintConfig.setDefaultTemplate(req.params.key);
+    if (!ok) return res.status(404).json({ message: "Print template not found" });
+    res.json({ message: "Default print template updated" });
+  } catch (err) {
+    console.error("SET DEFAULT PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.setPrintTemplateAutoPrompt = async (req, res) => {
+  try {
+    const enabled = Boolean(req.body?.auto_prompt_print);
+    const ok = await PrintConfig.setTemplateAutoPrompt(req.params.key, enabled);
+    if (!ok) return res.status(404).json({ message: "Print template not found" });
+    res.json({ message: "Auto-print prompt setting updated", auto_prompt_print: enabled });
+  } catch (err) {
+    console.error("SET PRINT AUTO PROMPT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deletePrintTemplate = async (req, res) => {
+  try {
+    const ok = await PrintConfig.deleteTemplate(req.params.key);
+    if (!ok) return res.status(400).json({ message: "Cannot delete default or missing template" });
+    res.json({ message: "Print template deleted" });
+  } catch (err) {
+    console.error("DELETE PRINT TEMPLATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getUnits = async (req, res) => {
+  try {
+    const units = await WarehouseUnit.getAll();
+    res.json(units);
+  } catch (err) {
+    console.error("GET UNITS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createUnit = async (req, res) => {
+  try {
+    const label = req.body?.label || req.body?.name;
+    if (!label || !String(label).trim()) {
+      return res.status(400).json({ message: "Unit name is required" });
+    }
+    const result = await WarehouseUnit.create(label);
+    if (!result.existed) {
+      await AuditLog.log(req, "warehouse", "CREATE_UNIT", `Created unit ${result.unit.label}`);
+    }
+    res.status(result.existed ? 200 : 201).json(result.unit);
+  } catch (err) {
+    console.error("CREATE UNIT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteUnit = async (req, res) => {
+  try {
+    const ok = await WarehouseUnit.remove(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Unit not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_UNIT", `Deleted unit #${req.params.id}`);
+    res.json({ message: "Unit deleted" });
+  } catch (err) {
+    console.error("DELETE UNIT ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

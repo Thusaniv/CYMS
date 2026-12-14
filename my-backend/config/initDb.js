@@ -76,10 +76,23 @@ async function initDb() {
       )
     `);
 
-    // 4. Warehouse cooling storage slab pricing (for outside customers)
+    // 4. Warehouse cooling storage slab plans & tiers (for outside customers)
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_slab_plans (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        plan_name VARCHAR(120) NOT NULL,
+        default_item_name VARCHAR(150) NULL,
+        is_default TINYINT(1) NOT NULL DEFAULT 0,
+        description VARCHAR(200) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     await db.query(`
       CREATE TABLE IF NOT EXISTS warehouse_slabs (
         id INT AUTO_INCREMENT PRIMARY KEY,
+        plan_id INT NULL,
+        item_name VARCHAR(150) NULL,
         min_days INT NOT NULL,
         max_days INT NULL,
         rate_per_day DECIMAL(10, 2) NOT NULL,
@@ -87,17 +100,31 @@ async function initDb() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    await ensureColumn("warehouse_slabs", "plan_id", "INT NULL");
+    await ensureColumn("warehouse_slabs", "item_name", "VARCHAR(150) NULL");
 
     const [slabCount] = await db.query(
       "SELECT COUNT(*) AS count FROM warehouse_slabs"
     );
     if (slabCount[0].count === 0) {
-      await db.query(`
-        INSERT INTO warehouse_slabs (min_days, max_days, rate_per_day, description) VALUES
-        (0, 15, 10.00, '0 to 15 Days Slab'),
-        (16, 30, 15.00, '16 to 30 Days Slab'),
-        (31, NULL, 20.00, 'Above 30 Days Slab')
-      `);
+      const [planRes] = await db.query(
+        "INSERT INTO warehouse_slab_plans (plan_name, default_item_name, is_default, description) VALUES ('Standard Cooling Slab', NULL, 1, 'Default storage slab rates')"
+      );
+      await db.query(
+        `INSERT INTO warehouse_slabs (plan_id, min_days, max_days, rate_per_day, description) VALUES
+        (?, 0, 15, 10.00, '0 to 15 Days Slab'),
+        (?, 16, 30, 15.00, '16 to 30 Days Slab'),
+        (?, 31, NULL, 20.00, 'Above 30 Days Slab')`,
+        [planRes.insertId, planRes.insertId, planRes.insertId]
+      );
+    } else {
+      const [planCount] = await db.query("SELECT COUNT(*) AS count FROM warehouse_slab_plans");
+      if (planCount[0].count === 0) {
+        const [planRes] = await db.query(
+          "INSERT INTO warehouse_slab_plans (plan_name, default_item_name, is_default, description) VALUES ('Standard Cooling Slab', NULL, 1, 'Default storage slab rates')"
+        );
+        await db.query("UPDATE warehouse_slabs SET plan_id = ? WHERE plan_id IS NULL", [planRes.insertId]);
+      }
     }
 
     // 5. Warehouse cooling store items (internal store stock + outside customer items)
@@ -242,9 +269,11 @@ async function initDb() {
         website VARCHAR(120) NULL,
         tax_reg_no VARCHAR(80) NULL,
         logo_data LONGTEXT NULL,
+        auto_prompt_print TINYINT(1) NOT NULL DEFAULT 1,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
     `);
+    await ensureColumn("warehouse_company_settings", "auto_prompt_print", "TINYINT(1) NOT NULL DEFAULT 1");
     await db.query(`
       INSERT IGNORE INTO warehouse_company_settings (id, company_name, tagline)
       VALUES (1, 'Cooling Warehouse Management', 'Cold Storage & Logistics')
@@ -263,7 +292,7 @@ async function initDb() {
         show_logo TINYINT(1) NOT NULL DEFAULT 1,
         show_signatures TINYINT(1) NOT NULL DEFAULT 1,
         accent_color VARCHAR(20) NOT NULL DEFAULT '#0f172a',
-        paper_size VARCHAR(32) NOT NULL DEFAULT 'A4',
+        paper_size VARCHAR(30) NOT NULL DEFAULT 'A4',
         font_size INT NOT NULL DEFAULT 13,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
@@ -274,6 +303,11 @@ async function initDb() {
     await ensureColumn("print_templates", "bg_image", "LONGTEXT NULL");
     await ensureColumn("print_templates", "doc_type", "VARCHAR(60) NULL");
     await ensureColumn("print_templates", "is_default", "TINYINT(1) NOT NULL DEFAULT 1");
+    await ensureColumn("print_templates", "auto_prompt_print", "TINYINT(1) NOT NULL DEFAULT 1");
+
+    await db.query(
+      "ALTER TABLE print_templates MODIFY COLUMN paper_size VARCHAR(30) NOT NULL DEFAULT 'A4'"
+    );
 
     await db.query(
       "UPDATE print_templates SET doc_type = template_key WHERE doc_type IS NULL"
@@ -292,6 +326,27 @@ async function initDb() {
       `);
     }
 
+    // 12. Warehouse Units
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_units (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(40) NOT NULL UNIQUE,
+        label VARCHAR(60) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const [unitCount] = await db.query("SELECT COUNT(*) AS count FROM warehouse_units");
+    if (unitCount[0].count === 0) {
+      await db.query(`
+        INSERT INTO warehouse_units (name, label)
+        VALUES
+          ('boxes', 'Boxes'),
+          ('kg', 'Kg'),
+          ('pallets', 'Pallets'),
+          ('bags', 'Bags'),
+          ('crates', 'Crates')
+      `);
+    }
     console.log("Database schema initialized successfully");
   } catch (err) {
     console.error("Database initialization error:", err);

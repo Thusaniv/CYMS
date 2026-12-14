@@ -21,6 +21,7 @@ const app = express();
 
 const allowedOrigins = [
   "https://cyms.svg.lk",
+  "https://aptraders.svg.lk",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   process.env.CORS_ORIGIN,
@@ -55,3 +56,5 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`API Server running on port ${PORT}`);
 });
+
+module.exports = app;

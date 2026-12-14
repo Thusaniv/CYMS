@@ -1,4 +1,4 @@
-import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
+﻿import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
 import SlabPricing from "../../components/warehouse/SlabPricing";
 
 export default function WarehouseSlabs() {

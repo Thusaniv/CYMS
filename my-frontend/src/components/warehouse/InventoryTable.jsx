@@ -5,12 +5,15 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Eye,
   Home,
   Package,
   Pencil,
+  Printer,
   Search,
 } from "lucide-react";
 import api from "../../api/axios";
+import { printGatePassSlip } from "../../lib/printGatePass";
 import { useToast } from "../../hooks/use-toast";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -30,6 +33,7 @@ export default function InventoryTable() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -270,15 +274,46 @@ export default function InventoryTable() {
                       </span>
                     </td>
                     <td className={cell}>
-                      <button
-                        type="button"
-                        title="Edit item"
-                        aria-label={`Edit ${item.batch_code}`}
-                        onClick={() => setEditing({ ...item })}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-violet-50 hover:text-violet-600"
-                      >
-                        <Pencil size={15} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          title="View details"
+                          aria-label={`View ${item.batch_code}`}
+                          onClick={() => setViewing(item)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+                        >
+                          <Eye size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Edit item"
+                          aria-label={`Edit ${item.batch_code}`}
+                          onClick={() => setEditing({ ...item })}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-violet-50 hover:text-violet-600"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Print batch slip"
+                          aria-label={`Print ${item.batch_code}`}
+                          onClick={() =>
+                            printGatePassSlip({
+                              ...item,
+                              pass_no: item.token_no || item.batch_code,
+                              pass_type: "in",
+                              quantity_moved: item.remaining_quantity,
+                              customer_name: item.customer_name || "Own Store",
+                              person_name: item.driver_name || "Storekeeper",
+                              issued_at: item.in_date,
+                              status: item.status,
+                            })
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+                        >
+                          <Printer size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -450,6 +485,32 @@ export default function InventoryTable() {
                 </div>
               </div>
             </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(viewing)} onOpenChange={(open) => !open && setViewing(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{viewing?.item_name} ({viewing?.batch_code})</DialogTitle>
+            <DialogDescription>Cooling warehouse batch details</DialogDescription>
+          </DialogHeader>
+          {viewing && (
+            <div className="grid grid-cols-2 gap-3 text-xs pt-2">
+              <div><span className="text-slate-500">Owner:</span> <strong>{viewing.owner_type === "internal" ? "Own store" : viewing.customer_name || "Outside"}</strong></div>
+              <div><span className="text-slate-500">Token:</span> <strong>{viewing.token_no || "—"}</strong></div>
+              <div><span className="text-slate-500">Remaining:</span> <strong>{viewing.remaining_quantity} / {viewing.quantity} {viewing.unit}</strong></div>
+              <div><span className="text-slate-500">Room / Temp:</span> <strong>{viewing.storage_location || "—"} ({viewing.storage_temp || "—"})</strong></div>
+              <div><span className="text-slate-500">IN Date:</span> <strong>{viewing.in_date ? String(viewing.in_date).slice(0, 10) : "—"}</strong></div>
+              <div><span className="text-slate-500">Expected Out:</span> <strong>{viewing.expected_out_date ? String(viewing.expected_out_date).slice(0, 10) : "—"}</strong></div>
+              <div><span className="text-slate-500">Lorry No:</span> <strong>{viewing.lorry_no || "—"}</strong></div>
+              <div><span className="text-slate-500">Driver:</span> <strong>{viewing.driver_name || "—"}</strong></div>
+              {viewing.notes && (
+                <div className="col-span-2 rounded bg-slate-50 p-2 text-slate-700">
+                  <span className="text-slate-500">Notes:</span> {viewing.notes}
+                </div>
+              )}
+            </div>
           )}
         </DialogContent>
       </Dialog>

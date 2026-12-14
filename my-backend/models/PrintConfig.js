@@ -67,18 +67,21 @@ const getStarterLayoutForPaper = (paperSize, orientation = "portrait") => {
 class PrintConfig {
   static async getCompanySettings() {
     const [rows] = await db.query("SELECT * FROM warehouse_company_settings WHERE id = 1");
-    return (
-      rows[0] || {
-        company_name: "Cooling Warehouse Management",
-        tagline: "",
-        address: "",
-        phone: "",
-        email: "",
-        website: "",
-        tax_reg_no: "",
-        logo_data: "",
-      }
-    );
+    const row = rows[0] || {
+      company_name: "Cooling Warehouse Management",
+      tagline: "",
+      address: "",
+      phone: "",
+      email: "",
+      website: "",
+      tax_reg_no: "",
+      logo_data: "",
+      auto_prompt_print: 1,
+    };
+    return {
+      ...row,
+      auto_prompt_print: row.auto_prompt_print === undefined ? true : Boolean(row.auto_prompt_print),
+    };
   }
 
   static async saveCompanySettings(data) {
@@ -91,12 +94,13 @@ class PrintConfig {
       website,
       tax_reg_no,
       logo_data,
+      auto_prompt_print,
     } = data;
 
     await db.query(
       `INSERT INTO warehouse_company_settings
-       (id, company_name, tagline, address, phone, email, website, tax_reg_no, logo_data)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+       (id, company_name, tagline, address, phone, email, website, tax_reg_no, logo_data, auto_prompt_print)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          company_name = VALUES(company_name),
          tagline = VALUES(tagline),
@@ -105,7 +109,8 @@ class PrintConfig {
          email = VALUES(email),
          website = VALUES(website),
          tax_reg_no = VALUES(tax_reg_no),
-         logo_data = VALUES(logo_data)`,
+         logo_data = VALUES(logo_data),
+         auto_prompt_print = VALUES(auto_prompt_print)`,
       [
         company_name || "Cooling Warehouse Management",
         tagline || null,
@@ -115,6 +120,7 @@ class PrintConfig {
         website || null,
         tax_reg_no || null,
         logo_data || null,
+        auto_prompt_print === false || auto_prompt_print === 0 ? 0 : 1,
       ]
     );
     return this.getCompanySettings();
@@ -141,6 +147,7 @@ class PrintConfig {
         show_signatures: Boolean(r.show_signatures),
         preprinted_mode: Boolean(r.preprinted_mode),
         is_default: Boolean(r.is_default),
+        auto_prompt_print: r.auto_prompt_print === undefined ? true : Boolean(r.auto_prompt_print),
         layout_json: parsedLayout,
       };
     });
@@ -182,6 +189,14 @@ class PrintConfig {
     await db.query("UPDATE print_templates SET is_default = 0 WHERE doc_type = ? OR template_key = ?", [docType, docType]);
     await db.query("UPDATE print_templates SET is_default = 1 WHERE template_key = ?", [templateKey]);
     return true;
+  }
+
+  static async setTemplateAutoPrompt(templateKey, enabled) {
+    const [res] = await db.query(
+      "UPDATE print_templates SET auto_prompt_print = ? WHERE template_key = ?",
+      [enabled ? 1 : 0, templateKey]
+    );
+    return res.affectedRows > 0;
   }
 
   static async deleteTemplate(templateKey) {
