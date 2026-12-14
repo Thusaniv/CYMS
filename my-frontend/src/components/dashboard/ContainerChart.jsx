@@ -16,7 +16,7 @@ export function ContainerChart({ data = [] }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.2 }}
-      className="stat-card"
+      className="stat-card rounded-2xl border border-border/50 bg-card p-6 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 hover:border-border hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)]"
     >
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-foreground">Weekly Movement</h3>

@@ -107,10 +107,10 @@ export default function WarehouseOutbound() {
   return (
     <WarehouseLayout>
       <div className="incoming-page mx-auto max-w-7xl space-y-2 text-slate-800">
-        <section className="incoming-header">
-          <div className="incoming-header-row">
+        <section className="incoming-header [padding:16px_20px] [border:1px_solid_#e2e8f0] [border-left:4px_solid_#8b5cf6] [border-radius:12px] [background:#fff] [box-shadow:0_1px_3px_rgb(15_23_42_/_6%)] [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:leading-[1.3] [&_h1]:text-slate-900 [&_p]:mt-[3px] [&_p]:text-xs [&_p]:text-slate-500 [&_.incoming-register-button]:h-[34px] [&_.incoming-register-button]:bg-slate-900 [&_.incoming-register-button]:px-3 [&_.incoming-register-button]:text-xs [&_.incoming-register-button]:text-white [&_.incoming-register-button]:shadow-[0_2px_4px_rgb(15_23_42_/_12%)] [&_.incoming-register-button:hover]:bg-[#26324a]">
+          <div className="incoming-header-row [display:flex] [flex-wrap:wrap] [align-items:center] [justify-content:space-between] [gap:14px]">
             <div>
-              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb [display:flex] [align-items:center] [gap:8px] [margin-bottom:7px] [font-size:11px] [font-weight:500] [color:#64748b] [&_a]:text-slate-400 [&_a:hover]:text-violet-600">
                 <Link
                   to="/warehouse/dashboard"
                   aria-label="Warehouse dashboard"
@@ -126,10 +126,10 @@ export default function WarehouseOutbound() {
             <OutboundModal onCreated={load} />
           </div>
         </section>
-        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
-          <div className="incoming-toolbar">
+        <section className="incoming-list [padding:18px_20px] rounded-xl bg-white p-5 sm:p-6 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5 [&_table_td_.text-xs]:text-[11px] [&_input]:text-xs">
+          <div className="incoming-toolbar [display:flex] [flex-wrap:wrap] [align-items:center] [justify-content:space-between] [gap:12px] [margin-bottom:18px] [&>label]:w-56 [&>label]:max-w-full">
             <div
-              className="incoming-filters"
+              className="incoming-filters [display:flex] [flex-wrap:wrap] [gap:8px] [&_button]:px-2.5 [&_button]:py-[5px] [&_button]:text-[11px]"
               aria-label="Filter outbound stock"
             >
               {paths.map((path) => (
@@ -309,7 +309,7 @@ export default function WarehouseOutbound() {
               <span className="text-slate-300">|</span>
               <label className="flex items-center gap-2">
                 Rows per page{" "}
-                <span className="incoming-page-size">
+                <span className="incoming-page-size relative inline-flex h-8 w-16 flex-none [&_select]:h-full [&_select]:w-full [&_select]:cursor-pointer [&_select]:appearance-none [&_select]:rounded-md [&_select]:border [&_select]:border-slate-300 [&_select]:bg-white [&_select]:py-0 [&_select]:pl-3 [&_select]:pr-7 [&_select]:text-slate-700 [&_select:focus-visible]:outline [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:outline-violet-500 [&_svg]:pointer-events-none [&_svg]:absolute [&_svg]:right-2.5 [&_svg]:top-1/2 [&_svg]:-translate-y-1/2 [&_svg]:text-slate-500">
                   <select
                     value={pageSize}
                     onChange={(event) => {
@@ -323,7 +323,7 @@ export default function WarehouseOutbound() {
                       </option>
                     ))}
                   </select>
-                  <span aria-hidden="true" className="outbound-select-arrow">
+                  <span aria-hidden="true" className="outbound-select-arrow [position:absolute] [right:10px] [top:50%] [transform:translateY(-55%)] [color:#64748b] [pointer-events:none] [font-size:16px]">
                     ⌄
                   </span>
                 </span>

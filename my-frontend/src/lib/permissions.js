@@ -18,6 +18,7 @@ export const PERMISSIONS_CATALOG = [
   { key: "warehouse.reports", system: "warehouse", label: "Reports", path: "/warehouse/reports" },
   { key: "warehouse.item_master", system: "warehouse", label: "Item Master", path: "/warehouse/item-master" },
   { key: "warehouse.slabs", system: "warehouse", label: "Slab Pricing", path: "/warehouse/slabs" },
+  { key: "warehouse.settings", system: "warehouse", label: "Warehouse Settings", path: "/warehouse/settings" },
 ];
 
 export const hasPermission = (user, permKey) => {

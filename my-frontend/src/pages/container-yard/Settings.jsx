@@ -1,16 +1,16 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { MainLayout } from "../components/layouts/MainLayout";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
+import { MainLayout } from "../../components/layouts/MainLayout";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "../components/ui/select";
+} from "../../components/ui/select";
 import {
   Save,
   Building,
@@ -18,8 +18,8 @@ import {
   Home,
   ChevronRight,
 } from "lucide-react";
-import { useToast } from "../hooks/use-toast";
-import api from "../api/axios";
+import { useToast } from "../../hooks/use-toast";
+import api from "../../api/axios";
 
 const Settings = () => {
   const { toast } = useToast();
@@ -112,6 +112,7 @@ const Settings = () => {
       if (res.data.logo) {
         setLogoPreview(`/uploads/${res.data.logo}`);
       }
+      window.dispatchEvent(new Event("yard-settings-updated"));
 
       toast({
         title: "Settings Saved",
@@ -139,11 +140,11 @@ const Settings = () => {
 
   return (
     <MainLayout>
-      <div className="cyms-container-page incoming-page mx-auto max-w-7xl space-y-2 text-slate-800">
-        <section className="incoming-header">
-          <div className="incoming-header-row">
+      <div className="cyms-container-page incoming-page mx-auto max-w-7xl space-y-2 text-slate-800 [&_.incoming-header]:border-l-[#22b8dd] [&_.incoming-breadcrumb_a:hover]:text-sky-600 [&_.incoming-header_.incoming-register-button]:bg-[linear-gradient(135deg,#2589e8,#0fb9d0)] [&_.incoming-header_.incoming-register-button:hover]:bg-[#168fc1]">
+        <section className="incoming-header [padding:16px_20px] [border:1px_solid_#e2e8f0] [border-left:4px_solid_#8b5cf6] [border-radius:12px] [background:#fff] [box-shadow:0_1px_3px_rgb(15_23_42_/_6%)] [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:leading-[1.3] [&_h1]:text-slate-900 [&_p]:mt-[3px] [&_p]:text-xs [&_p]:text-slate-500 [&_.incoming-register-button]:h-[34px] [&_.incoming-register-button]:bg-slate-900 [&_.incoming-register-button]:px-3 [&_.incoming-register-button]:text-xs [&_.incoming-register-button]:text-white [&_.incoming-register-button]:shadow-[0_2px_4px_rgb(15_23_42_/_12%)] [&_.incoming-register-button:hover]:bg-[#26324a]">
+          <div className="incoming-header-row [display:flex] [flex-wrap:wrap] [align-items:center] [justify-content:space-between] [gap:14px]">
             <div>
-              <nav aria-label="Breadcrumb" className="incoming-breadcrumb">
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb [display:flex] [align-items:center] [gap:8px] [margin-bottom:7px] [font-size:11px] [font-weight:500] [color:#64748b] [&_a]:text-slate-400 [&_a:hover]:text-violet-600">
                 <Link to="/dashboard" aria-label="Dashboard">
                   <Home size={16} />
                 </Link>
@@ -164,9 +165,9 @@ const Settings = () => {
           </div>
         </section>
 
-        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
+        <section className="incoming-list [padding:18px_20px] rounded-xl bg-white p-5 sm:p-6 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5 [&_table_td_.text-xs]:text-[11px] [&_input]:text-xs">
           <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
-            <span className="cyms-container-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+            <span className="cyms-container-icon [background:#e5f7fc] [color:#0891b2] flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
               <Building size={17} />
             </span>
             <div>
@@ -249,9 +250,9 @@ const Settings = () => {
           </div>
         </section>
 
-        <section className="incoming-list rounded-xl bg-white p-5 sm:p-6">
+        <section className="incoming-list [padding:18px_20px] rounded-xl bg-white p-5 sm:p-6 [&_table]:text-xs [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_th]:px-3 [&_table_th]:py-2.5 [&_table_th]:text-[10px] [&_table_td]:px-3 [&_table_td]:py-2.5 [&_table_td_.text-xs]:text-[11px] [&_input]:text-xs">
           <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
-            <span className="cyms-container-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+            <span className="cyms-container-icon [background:#e5f7fc] [color:#0891b2] flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
               <DollarSign size={17} />
             </span>
             <div>

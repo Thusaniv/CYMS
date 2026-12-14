@@ -5,17 +5,18 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { hasPermission } from "./lib/permissions";
+import BrowserIdentity from "./components/BrowserIdentity";
 
-import Index from "./pages/Index";
-import ContainerIn from "./pages/ContainerIn";
-import ContainerOut from "./pages/ContainerOut";
-import Invoices from "./pages/Invoices";
-import Plugging from "./pages/Plugging";
-import Customers from "./pages/Customers";
-import Settings from "./pages/Settings";
+import Index from "./pages/container-yard/Index";
+import ContainerIn from "./pages/container-yard/ContainerIn";
+import ContainerOut from "./pages/container-yard/ContainerOut";
+import Invoices from "./pages/container-yard/Invoices";
+import Plugging from "./pages/container-yard/Plugging";
+import Customers from "./pages/container-yard/Customers";
+import Settings from "./pages/container-yard/Settings";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
-import Reports from "./pages/Report";
+import Reports from "./pages/container-yard/Report";
 import SystemLauncher from "./pages/SystemLauncher";
 import SuperadminSettings from "./pages/SuperadminSettings";
 import WarehouseDashboard from "./pages/warehouse/WarehouseDashboard";
@@ -26,6 +27,8 @@ import WarehouseCustomers from "./pages/warehouse/WarehouseCustomers";
 import WarehouseSlabs from "./pages/warehouse/WarehouseSlabs";
 import WarehouseItemMaster from "./pages/warehouse/WarehouseItemMaster";
 import WarehouseReports from "./pages/warehouse/WarehouseReports";
+import WarehouseSettings from "./pages/warehouse/WarehouseSettings";
+import VisualPrintDesigner from "./pages/warehouse/VisualPrintDesigner";
 
 const queryClient = new QueryClient();
 
@@ -63,10 +66,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
         <Sonner />
 
         <BrowserRouter>
+          <BrowserIdentity />
+          <Toaster />
           <Routes>
 
             <Route path="/" element={<Auth />} />
@@ -107,6 +111,8 @@ function App() {
             <Route path="/warehouse/customers" element={<PrivateRoute permission="warehouse.customers"><WarehouseCustomers /></PrivateRoute>} />
             <Route path="/warehouse/reports" element={<PrivateRoute permission="warehouse.reports"><WarehouseReports /></PrivateRoute>} />
             <Route path="/warehouse/slabs" element={<PrivateRoute permission="warehouse.slabs"><WarehouseSlabs /></PrivateRoute>} />
+            <Route path="/warehouse/settings" element={<PrivateRoute permission="warehouse.settings"><WarehouseSettings /></PrivateRoute>} />
+            <Route path="/warehouse/print-designer" element={<PrivateRoute permission="warehouse.settings"><VisualPrintDesigner /></PrivateRoute>} />
 
             <Route path="*" element={<NotFound />} />
 

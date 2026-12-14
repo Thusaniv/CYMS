@@ -125,28 +125,28 @@ export default function WarehouseDashboard() {
 
   return (
     <WarehouseLayout>
-      <div className="warehouse-dashboard space-y-4 mx-auto max-w-7xl">
+      <div className="space-y-4 mx-auto max-w-7xl [&_table_thead]:bg-slate-800 [&_table_thead]:text-slate-50 [&_table_tbody_tr:hover]:bg-slate-50">
         {/* Compact Hero Header */}
-        <div className="incoming-header">
-          <div className="incoming-header-row">
+        <div className="incoming-header [padding:16px_20px] [border:1px_solid_#e2e8f0] [border-left:4px_solid_#8b5cf6] [border-radius:12px] [background:#fff] [box-shadow:0_1px_3px_rgb(15_23_42_/_6%)] !border-[#302b4e] !border-l-violet-400 !bg-[linear-gradient(110deg,#0b1020_0%,#171631_52%,#382364_100%)] [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:leading-[1.3] [&_h1]:text-slate-900 [&_p]:mt-[3px] [&_p]:text-xs [&_p]:text-slate-500 [&_.incoming-register-button]:h-[34px] [&_.incoming-register-button]:bg-slate-900 [&_.incoming-register-button]:px-3 [&_.incoming-register-button]:text-xs [&_.incoming-register-button]:text-white [&_.incoming-register-button]:shadow-[0_2px_4px_rgb(15_23_42_/_12%)] [&_.incoming-register-button:hover]:bg-[#26324a]">
+          <div className="incoming-header-row [display:flex] [flex-wrap:wrap] [align-items:center] [justify-content:space-between] [gap:14px]">
             <div>
-              <nav aria-label="Breadcrumb" className="incoming-breadcrumb"><Link to="/launcher" aria-label="System launcher"><Home size={16} /></Link><ChevronRight size={14} /><span>Dashboard</span></nav>
-              <h1>Cooling Warehouse Dashboard</h1>
-              <p>Overview of cooling stock, outbound activity and storage charges.</p>
+              <nav aria-label="Breadcrumb" className="incoming-breadcrumb [display:flex] [align-items:center] [gap:8px] [margin-bottom:7px] [font-size:11px] [font-weight:500] [color:#64748b] !text-violet-300 [&_a]:!text-violet-300 [&_a:hover]:!text-white [&_a]:text-slate-400 [&_a:hover]:text-violet-600"><Link to="/launcher" aria-label="System launcher"><Home size={16} /></Link><ChevronRight size={14} /><span>Dashboard</span></nav>
+              <h1 className="!text-white">Cooling Warehouse Dashboard</h1>
+              <p className="!text-slate-300">Overview of cooling stock, outbound activity and storage charges.</p>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => navigate("/warehouse/in")}
-                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5 !border !border-violet-300/35 !bg-white/10 !text-white hover:!bg-white/[0.18]"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5" /> Cooling IN
               </Button>
               <Button
                 size="sm"
                 onClick={() => navigate("/warehouse/outbound")}
-                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5 !border !border-violet-300/35 !bg-white/10 !text-white hover:!bg-white/[0.18]"
               >
                 <ArrowUpFromLine className="w-3.5 h-3.5" /> Outbound
               </Button>
@@ -154,7 +154,7 @@ export default function WarehouseDashboard() {
                 size="sm"
                 variant="outline"
                 onClick={() => navigate("/warehouse/reports")}
-                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5"
+                className="incoming-register-button h-8 text-xs rounded-lg gap-1.5 !border !border-violet-300/35 !bg-white/10 !text-white hover:!bg-white/[0.18]"
               >
                 <BarChart3 className="w-3.5 h-3.5" /> Reports
               </Button>
@@ -177,7 +177,7 @@ export default function WarehouseDashboard() {
               whileHover={{ y: -2 }}
               onClick={() => c.to && navigate(c.to)}
               aria-disabled={!c.to}
-              className={`dashboard-stat dashboard-stat-${idx + 1} group text-left rounded-xl px-4 py-3.5 border shadow-sm transition-all flex items-center justify-between gap-3`}
+              className={`group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-transparent px-4 py-3.5 text-left shadow-sm transition-all aria-disabled:cursor-default aria-[disabled=false]:hover:border-violet-300 ${["bg-[linear-gradient(115deg,#f1edff,#fbfaff)]","bg-[linear-gradient(115deg,#e8f4ff,#f9fcff)]","bg-[linear-gradient(115deg,#fff3e4,#fffcf7)]","bg-[linear-gradient(115deg,#e5f8f1,#f8fefa)]","bg-[linear-gradient(115deg,#f8eafd,#fefaff)]","bg-[linear-gradient(115deg,#fff0ed,#fffaf9)]"][idx]}`}
             >
               <div className="min-w-0">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -190,7 +190,7 @@ export default function WarehouseDashboard() {
               </div>
 
               <div
-                className="dashboard-stat-icon w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${["bg-[#e5dcff] text-[#7545df]","bg-[#d9ebff] text-[#3972be]","bg-[#ffead1] text-[#be781f]","bg-[#d0f1e4] text-[#138a69]","bg-[#f0ddf8] text-[#a447b9]","bg-[#ffe0dc] text-[#c55d51]"][idx]}`}
               >
                 <c.icon className="w-5 h-5" />
               </div>

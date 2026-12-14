@@ -60,4 +60,14 @@ router.patch("/gate-passes/:id/cancel", requirePermission("warehouse.gate_passes
 
 router.get("/reports", requirePermission("warehouse.reports"), warehouseController.getReport);
 
+router.get("/number-series", requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound"]), warehouseController.getNumberSeries);
+router.put("/number-series/:key", requirePermission("warehouse.settings"), warehouseController.updateNumberSeries);
+router.get("/company-settings", requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound", "warehouse.gate_passes", "warehouse.reports"]), warehouseController.getCompanySettings);
+router.put("/company-settings", requirePermission("warehouse.settings"), warehouseController.saveCompanySettings);
+router.get("/print-templates", requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.outbound", "warehouse.gate_passes", "warehouse.reports"]), warehouseController.getPrintTemplates);
+router.post("/print-templates", requirePermission("warehouse.settings"), warehouseController.createPrintTemplate);
+router.put("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.updatePrintTemplate);
+router.patch("/print-templates/:key/default", requirePermission("warehouse.settings"), warehouseController.setDefaultPrintTemplate);
+router.delete("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.deletePrintTemplate);
+
 module.exports = router;
