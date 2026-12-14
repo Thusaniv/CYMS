@@ -211,6 +211,28 @@ async function initDb() {
       "payment_method",
       "VARCHAR(50) NULL"
     );
+    await ensureColumn(
+      "warehouse_outbound_logs",
+      "advance_used",
+      "DECIMAL(12, 2) NOT NULL DEFAULT 0"
+    );
+
+    // 7b. Storage Rent / Advance Payments (paid while stock is still in cooling store)
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_rent_payments (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        receipt_no VARCHAR(50) NOT NULL UNIQUE,
+        item_id INT NOT NULL,
+        customer_id INT NULL,
+        amount DECIMAL(12, 2) NOT NULL,
+        payment_date DATE NOT NULL,
+        payment_method VARCHAR(50) NOT NULL DEFAULT 'Cash',
+        notes VARCHAR(255) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (item_id) REFERENCES warehouse_items(id) ON DELETE CASCADE,
+        FOREIGN KEY (customer_id) REFERENCES warehouse_customers(id) ON DELETE SET NULL
+      )
+    `);
 
     // 8. Staff Audit Logs
     await db.query(`
@@ -345,6 +367,28 @@ async function initDb() {
           ('pallets', 'Pallets'),
           ('bags', 'Bags'),
           ('crates', 'Crates')
+      `);
+    }
+
+    // 13. Warehouse Rooms / Rack Locations
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_rooms (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(120) NOT NULL UNIQUE,
+        default_temp VARCHAR(30) NULL,
+        notes VARCHAR(200) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const [roomCount] = await db.query("SELECT COUNT(*) AS count FROM warehouse_rooms");
+    if (roomCount[0].count === 0) {
+      await db.query(`
+        INSERT INTO warehouse_rooms (name, default_temp)
+        VALUES
+          ('Room A - Rack 1', '-18°C'),
+          ('Room A - Rack 2', '-18°C'),
+          ('Room B - Rack 1', '-4°C'),
+          ('Freezer Bay 1', '-20°C')
       `);
     }
 

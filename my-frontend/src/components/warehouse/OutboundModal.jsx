@@ -447,6 +447,17 @@ export default function OutboundModal({ onCreated }) {
                           Rs. {slabPreview.totalCharge.toFixed(2)}
                         </strong>
                       </p>
+                      {Number(selectedItem?.available_advance || 0) > 0 && (() => {
+                        const gross = Number(slabPreview.totalCharge || 0);
+                        const adv = Math.min(gross, Number(selectedItem.available_advance || 0));
+                        const net = Math.max(0, gross - adv);
+                        return (
+                          <div className="mt-2 rounded-lg bg-white/80 border border-amber-300 px-3 py-2 text-xs space-y-0.5">
+                            <div>Advance Rent Already Paid: <strong className="text-emerald-700">- Rs. {adv.toFixed(2)}</strong></div>
+                            <div>Balance Payable Now: <strong className="text-sm text-slate-900">Rs. {net.toFixed(2)}</strong></div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 

@@ -45,6 +45,7 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const [rooms, setRooms] = useState([]);
   const [units, setUnits] = useState([
     { name: "boxes", label: "Boxes" },
     { name: "kg", label: "Kg" },
@@ -78,10 +79,20 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
 
   useEffect(() => {
     if (editingItem) {
+      const matchedMaster =
+        !editingItem.item_master_id && editingItem.item_name
+          ? itemMaster.find(
+              (m) => String(m.item_name || "").trim().toLowerCase() === String(editingItem.item_name).trim().toLowerCase()
+            )
+          : null;
       setForm({
         owner_type: editingItem.owner_type || "internal",
         customer_id: editingItem.customer_id ? String(editingItem.customer_id) : "",
-        item_master_id: editingItem.item_master_id ? String(editingItem.item_master_id) : "",
+        item_master_id: editingItem.item_master_id
+          ? String(editingItem.item_master_id)
+          : matchedMaster
+            ? String(matchedMaster.id)
+            : "",
         item_name: editingItem.item_name || "",
         category: editingItem.category || "",
         quantity: editingItem.quantity ?? "",
@@ -96,7 +107,7 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
       });
       setOpen(true);
     }
-  }, [editingItem]);
+  }, [editingItem, itemMaster]);
 
   const loadCustomers = () => {
     api
@@ -126,6 +137,10 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
           list.find((t) => t.doc_type === "gate_pass_in" || t.template_key === "gate_pass_in");
         setAutoPromptPrint(tpl ? tpl.auto_prompt_print !== false : true);
       })
+      .catch(() => {});
+    api
+      .get("/warehouse/rooms")
+      .then((res) => setRooms(res.data || []))
       .catch(() => {});
   }, []);
 
@@ -723,14 +738,46 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                 <Label className="text-xs font-semibold">
                   Room / Rack Location
                 </Label>
-                <Input
-                  className="h-9 mt-1"
-                  value={form.storage_location}
-                  onChange={(e) =>
-                    setForm({ ...form, storage_location: e.target.value })
+                <select
+                  className="w-full h-9 mt-1 rounded-md border border-input bg-background px-3 text-sm"
+                  value={
+                    rooms.some((r) => r.name === form.storage_location) || form.storage_location === ""
+                      ? form.storage_location
+                      : "__custom__"
                   }
-                  placeholder="e.g. Room A - Rack 3"
-                />
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "__custom__") {
+                      setForm({ ...form, storage_location: " " });
+                      return;
+                    }
+                    const matched = rooms.find((r) => r.name === val);
+                    setForm({
+                      ...form,
+                      storage_location: val,
+                      storage_temp: matched?.default_temp || form.storage_temp,
+                    });
+                  }}
+                >
+                  <option value="">-- Select Room / Rack --</option>
+                  {rooms.map((r) => (
+                    <option key={r.id} value={r.name}>
+                      {r.name}{r.default_temp ? ` (${r.default_temp})` : ""}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Type Custom Location...</option>
+                </select>
+                {form.storage_location !== "" &&
+                  !rooms.some((r) => r.name === form.storage_location) && (
+                    <Input
+                      className="h-9 mt-2"
+                      value={form.storage_location.trimStart()}
+                      onChange={(e) =>
+                        setForm({ ...form, storage_location: e.target.value })
+                      }
+                      placeholder="e.g. Room A - Rack 3"
+                    />
+                  )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

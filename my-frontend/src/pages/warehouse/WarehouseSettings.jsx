@@ -21,6 +21,7 @@ import {
   Pencil,
   X,
   Scale,
+  MapPin,
 } from "lucide-react";
 
 const DOC_TYPE_OPTIONS = [
@@ -90,18 +91,25 @@ export default function WarehouseSettings() {
   const [newUnitLabel, setNewUnitLabel] = useState("");
   const [savingUnit, setSavingUnit] = useState(false);
 
+  // Rooms / Locations
+  const [rooms, setRooms] = useState([]);
+  const [newRoom, setNewRoom] = useState({ name: "", default_temp: "-18°C" });
+  const [savingRoom, setSavingRoom] = useState(false);
+
   const loadAll = async () => {
     try {
-      const [compRes, tplRes, nsRes, unitRes] = await Promise.all([
+      const [compRes, tplRes, nsRes, unitRes, roomRes] = await Promise.all([
         api.get("/warehouse/company-settings"),
         api.get("/warehouse/print-templates"),
         api.get("/warehouse/number-series"),
         api.get("/warehouse/units"),
+        api.get("/warehouse/rooms"),
       ]);
       setCompany(compRes.data || {});
       setTemplates((tplRes.data || []).filter((t) => t.template_key !== "report_header"));
       setSeriesList(nsRes.data || []);
       setUnits(unitRes.data || []);
+      setRooms(roomRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -247,6 +255,36 @@ export default function WarehouseSettings() {
     }
   };
 
+  const handleCreateRoom = async (e) => {
+    e.preventDefault();
+    if (!newRoom.name.trim()) {
+      toast({ title: "Required", description: "Please enter a room / rack name", variant: "destructive" });
+      return;
+    }
+    setSavingRoom(true);
+    try {
+      await api.post("/warehouse/rooms", newRoom);
+      setNewRoom({ name: "", default_temp: "-18°C" });
+      toast({ title: "Added", description: "Room / location added" });
+      loadAll();
+    } catch (err) {
+      toast({ title: "Error", description: err.response?.data?.message || "Failed to add room", variant: "destructive" });
+    } finally {
+      setSavingRoom(false);
+    }
+  };
+
+  const handleDeleteRoom = async (room) => {
+    if (!window.confirm(`Delete "${room.name}"?`)) return;
+    try {
+      await api.delete(`/warehouse/rooms/${room.id}`);
+      toast({ title: "Deleted", description: `${room.name} removed` });
+      loadAll();
+    } catch {
+      toast({ title: "Error", description: "Failed to delete room", variant: "destructive" });
+    }
+  };
+
   return (
     <WarehouseLayout>
       <div className="mx-auto max-w-7xl space-y-4">
@@ -271,6 +309,7 @@ export default function WarehouseSettings() {
                 { id: "print", label: "Visual Print Formats", icon: LayoutTemplate },
                 { id: "series", label: "Number Series", icon: Hash },
                 { id: "units", label: "Units", icon: Scale },
+                { id: "rooms", label: "Rooms / Locations", icon: MapPin },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -786,6 +825,60 @@ export default function WarehouseSettings() {
                     onClick={() => handleDeleteUnit(u)}
                     className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
                     title={`Delete ${u.label}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: ROOMS / LOCATIONS */}
+        {activeTab === "rooms" && (
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Cooling Rooms &amp; Rack Locations</h2>
+                <p className="text-xs text-slate-500">
+                  Configure room/rack locations (with optional default cooling temp) for Cooling Store IN and Inventory dropdowns.
+                </p>
+              </div>
+              <form onSubmit={handleCreateRoom} className="flex flex-wrap items-center gap-2">
+                <Input
+                  className="h-9 w-52"
+                  placeholder="e.g. Room A - Rack 3"
+                  value={newRoom.name}
+                  onChange={(e) => setNewRoom((p) => ({ ...p, name: e.target.value }))}
+                />
+                <Input
+                  className="h-9 w-28"
+                  placeholder="-18°C"
+                  value={newRoom.default_temp}
+                  onChange={(e) => setNewRoom((p) => ({ ...p, default_temp: e.target.value }))}
+                />
+                <Button type="submit" disabled={savingRoom} className="h-9 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                  <Plus className="w-4 h-4" />
+                  {savingRoom ? "Adding..." : "Add Room"}
+                </Button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {rooms.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{r.name}</div>
+                    <div className="text-[11px] text-slate-500">Temp: {r.default_temp || "—"}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRoom(r)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    title={`Delete ${r.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

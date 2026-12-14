@@ -359,7 +359,13 @@ class Warehouse {
   // ---------------- ITEMS (COOLING STORE IN / INVENTORY) ----------------
   static async getItems(filters = {}) {
     let query = `
-      SELECT i.*, c.name AS customer_name, c.company_name, c.phone AS customer_phone
+      SELECT i.*, c.name AS customer_name, c.company_name, c.phone AS customer_phone,
+             COALESCE((SELECT SUM(rp.amount) FROM warehouse_rent_payments rp WHERE rp.item_id = i.id), 0) AS total_rent_paid,
+             COALESCE((SELECT SUM(ol.advance_used) FROM warehouse_outbound_logs ol WHERE ol.item_id = i.id), 0) AS total_advance_used,
+             GREATEST(0,
+               COALESCE((SELECT SUM(rp.amount) FROM warehouse_rent_payments rp WHERE rp.item_id = i.id), 0) -
+               COALESCE((SELECT SUM(ol.advance_used) FROM warehouse_outbound_logs ol WHERE ol.item_id = i.id), 0)
+             ) AS available_advance
       FROM warehouse_items i
       LEFT JOIN warehouse_customers c ON i.customer_id = c.id
       WHERE 1=1
@@ -382,7 +388,13 @@ class Warehouse {
 
   static async getItemById(id) {
     const [rows] = await db.query(
-      `SELECT i.*, c.name AS customer_name, c.company_name, c.phone AS customer_phone
+      `SELECT i.*, c.name AS customer_name, c.company_name, c.phone AS customer_phone,
+              COALESCE((SELECT SUM(rp.amount) FROM warehouse_rent_payments rp WHERE rp.item_id = i.id), 0) AS total_rent_paid,
+              COALESCE((SELECT SUM(ol.advance_used) FROM warehouse_outbound_logs ol WHERE ol.item_id = i.id), 0) AS total_advance_used,
+              GREATEST(0,
+                COALESCE((SELECT SUM(rp.amount) FROM warehouse_rent_payments rp WHERE rp.item_id = i.id), 0) -
+                COALESCE((SELECT SUM(ol.advance_used) FROM warehouse_outbound_logs ol WHERE ol.item_id = i.id), 0)
+              ) AS available_advance
        FROM warehouse_items i
        LEFT JOIN warehouse_customers c ON i.customer_id = c.id
        WHERE i.id = ?`,
@@ -391,10 +403,65 @@ class Warehouse {
     return rows[0] || null;
   }
 
+  // ---------------- STORAGE RENT / ADVANCE PAYMENTS ----------------
+  static async getRentPayments(itemId = null) {
+    const params = [];
+    let where = "";
+    if (itemId) {
+      where = "WHERE rp.item_id = ?";
+      params.push(itemId);
+    }
+    const [rows] = await db.query(
+      `SELECT rp.*, i.batch_code, i.item_name, i.unit, c.name AS customer_name, c.phone AS customer_phone
+       FROM warehouse_rent_payments rp
+       JOIN warehouse_items i ON rp.item_id = i.id
+       LEFT JOIN warehouse_customers c ON rp.customer_id = c.id
+       ${where}
+       ORDER BY rp.payment_date DESC, rp.id DESC`,
+      params
+    );
+    return rows;
+  }
+
+  static async createRentPayment({ item_id, amount, payment_date, payment_method, notes }) {
+    const item = await this.getItemById(item_id);
+    if (!item) throw new Error("Batch not found");
+    const amt = Number(amount || 0);
+    if (amt <= 0) throw new Error("Payment amount must be greater than 0");
+    const receiptNo = generateCode("RENT");
+    const pDate = payment_date || new Date().toISOString().slice(0, 10);
+    const [res] = await db.query(
+      `INSERT INTO warehouse_rent_payments
+       (receipt_no, item_id, customer_id, amount, payment_date, payment_method, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [receiptNo, item.id, item.customer_id || null, amt, pDate, payment_method || "Cash", notes || null]
+    );
+    return {
+      id: res.insertId,
+      receipt_no: receiptNo,
+      item_id: item.id,
+      batch_code: item.batch_code,
+      item_name: item.item_name,
+      customer_name: item.customer_name || "Outside Customer",
+      amount: amt,
+      payment_date: pDate,
+      payment_method: payment_method || "Cash",
+      notes: notes || "",
+    };
+  }
+
+  static async deleteRentPayment(id) {
+    const [res] = await db.query("DELETE FROM warehouse_rent_payments WHERE id = ?", [id]);
+    return res.affectedRows > 0;
+  }
+
   static async getIncoming() {
     const [rows] = await db.query(
-      `SELECT i.id, i.batch_code, i.item_name, i.quantity, i.unit, DATE_FORMAT(i.in_date, '%Y-%m-%d') AS in_date,
-              i.owner_type, i.lorry_no, i.driver_name, c.name AS customer_name,
+      `SELECT i.id, i.batch_code, i.item_master_id, i.item_name, i.category, i.quantity, i.unit,
+              DATE_FORMAT(i.in_date, '%Y-%m-%d') AS in_date,
+              DATE_FORMAT(i.expected_out_date, '%Y-%m-%d') AS expected_out_date,
+              i.storage_temp, i.storage_location, i.notes,
+              i.owner_type, i.customer_id, i.lorry_no, i.driver_name, c.name AS customer_name,
               c.phone AS customer_phone, gp.id AS gate_pass_id, gp.pass_no,
               gp.pass_type, gp.status AS gate_status, gp.person_name,
               gp.quantity_moved, gp.issued_at
@@ -482,13 +549,26 @@ class Warehouse {
     const alreadyOut = Number(existing.quantity) - Number(existing.remaining_quantity);
     const newRemaining = Math.max(0, newQty - alreadyOut);
 
+    const nextOwnerType = data.owner_type || existing.owner_type;
+    const nextCustomerId =
+      nextOwnerType === "outside"
+        ? data.customer_id !== undefined
+          ? data.customer_id || null
+          : existing.customer_id
+        : null;
+    const nextItemMasterId =
+      data.item_master_id !== undefined ? data.item_master_id || null : existing.item_master_id;
+
     const [res] = await db.query(
       `UPDATE warehouse_items
-       SET item_name = ?, category = ?, quantity = ?, remaining_quantity = ?, unit = ?,
+       SET owner_type = ?, customer_id = ?, item_master_id = ?, item_name = ?, category = ?, quantity = ?, remaining_quantity = ?, unit = ?,
            in_date = ?, storage_location = ?, storage_temp = ?, expected_out_date = ?,
            lorry_no = ?, driver_name = ?, notes = ?
        WHERE id = ?`,
       [
+        nextOwnerType,
+        nextCustomerId,
+        nextItemMasterId,
         data.item_name ?? existing.item_name,
         data.category !== undefined ? data.category || null : existing.category,
         newQty,
@@ -552,13 +632,17 @@ class Warehouse {
     // Calculate slab charge ONLY for Path 3 (Outside Customer)
     let daysStored = 0;
     let slabRate = 0;
+    let grossCharge = 0;
+    let advanceUsed = 0;
     let totalCharge = 0;
 
     if (outbound_path === "outside_customer_pickup") {
       const calc = await this.calculateSlabCharge(item.in_date, out_date, qtyOut, item.item_name, slab_plan_id || null);
       daysStored = calc.daysStored;
       slabRate = calc.ratePerUnit;
-      totalCharge = calc.totalCharge;
+      grossCharge = calc.totalCharge;
+      advanceUsed = Math.min(grossCharge, Number(item.available_advance || 0));
+      totalCharge = Math.max(0, Number((grossCharge - advanceUsed).toFixed(2)));
     }
 
     // Create Gate Pass / Token for Path 2 & Path 3 (and optionally Path 1 if person/lorry provided)
@@ -617,8 +701,8 @@ class Warehouse {
     const [logRes] = await db.query(
       `INSERT INTO warehouse_outbound_logs
        (item_id, outbound_path, quantity_out, out_date, invoice_no, gate_pass_id,
-        days_stored, slab_rate, total_storage_charge, payment_status, payment_method, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        days_stored, slab_rate, total_storage_charge, advance_used, payment_status, payment_method, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         item.id,
         outbound_path,
@@ -629,6 +713,7 @@ class Warehouse {
         daysStored,
         slabRate,
         totalCharge,
+        advanceUsed,
         payStatus,
         payment_method || null,
         notes || null,
@@ -641,6 +726,8 @@ class Warehouse {
       passNo,
       daysStored,
       slabRate,
+      grossCharge,
+      advanceUsed,
       totalCharge,
       remainingQuantity: newRemaining,
       status: newStatus,
@@ -653,6 +740,85 @@ class Warehouse {
       [payment_method || "Cash", id]
     );
     return res.affectedRows > 0;
+  }
+
+  static async updateOutbound(id, data) {
+    const [rows] = await db.query("SELECT * FROM warehouse_outbound_logs WHERE id = ?", [id]);
+    const existing = rows[0];
+    if (!existing) return false;
+
+    const {
+      out_date,
+      invoice_no,
+      lorry_no,
+      person_name,
+      person_id_no,
+      payment_status,
+      payment_method,
+      notes,
+    } = data;
+
+    await db.query(
+      `UPDATE warehouse_outbound_logs
+       SET out_date = ?, invoice_no = ?, payment_status = ?, payment_method = ?, notes = ?
+       WHERE id = ?`,
+      [
+        out_date || existing.out_date,
+        invoice_no !== undefined ? invoice_no || null : existing.invoice_no,
+        payment_status || existing.payment_status,
+        payment_method !== undefined ? payment_method || null : existing.payment_method,
+        notes !== undefined ? notes || null : existing.notes,
+        id,
+      ]
+    );
+
+    if (existing.gate_pass_id) {
+      await db.query(
+        `UPDATE warehouse_gate_passes
+         SET lorry_no = COALESCE(?, lorry_no),
+             person_name = COALESCE(?, person_name),
+             person_id_no = COALESCE(?, person_id_no),
+             invoice_ref = COALESCE(?, invoice_ref)
+         WHERE id = ?`,
+        [
+          lorry_no !== undefined ? lorry_no || null : null,
+          person_name !== undefined ? person_name || null : null,
+          person_id_no !== undefined ? person_id_no || null : null,
+          invoice_no !== undefined ? invoice_no || null : null,
+          existing.gate_pass_id,
+        ]
+      );
+    }
+
+    return true;
+  }
+
+  static async deleteOutbound(id) {
+    const [rows] = await db.query("SELECT * FROM warehouse_outbound_logs WHERE id = ?", [id]);
+    const existing = rows[0];
+    if (!existing) return false;
+
+    const [itemRows] = await db.query("SELECT id, quantity, remaining_quantity FROM warehouse_items WHERE id = ?", [
+      existing.item_id,
+    ]);
+    if (itemRows[0]) {
+      const restored = Math.min(
+        Number(itemRows[0].quantity),
+        Number(itemRows[0].remaining_quantity) + Number(existing.quantity_out || 0)
+      );
+      const restoredStatus = restored >= Number(itemRows[0].quantity) ? "in" : "partial_out";
+      await db.query("UPDATE warehouse_items SET remaining_quantity = ?, status = ? WHERE id = ?", [
+        restored,
+        restoredStatus,
+        itemRows[0].id,
+      ]);
+    }
+
+    await db.query("DELETE FROM warehouse_outbound_logs WHERE id = ?", [id]);
+    if (existing.gate_pass_id) {
+      await db.query("DELETE FROM warehouse_gate_passes WHERE id = ?", [existing.gate_pass_id]);
+    }
+    return true;
   }
 
   static async getOutboundLogs() {

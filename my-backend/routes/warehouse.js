@@ -23,7 +23,7 @@ router.delete("/customers/:id", requirePermission("warehouse.customers"), wareho
 
 router.get(
   "/slab-plans",
-  requireAnyPermission(["warehouse.slabs", "warehouse.outbound"]),
+  requireAnyPermission(["warehouse.slabs", "warehouse.outbound", "warehouse.inventory"]),
   warehouseController.getSlabPlans
 );
 router.post("/slab-plans", requirePermission("warehouse.slabs"), warehouseController.createSlabPlan);
@@ -34,7 +34,11 @@ router.get("/slabs", requirePermission("warehouse.slabs"), warehouseController.g
 router.post("/slabs", requirePermission("warehouse.slabs"), warehouseController.createSlab);
 router.put("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.updateSlab);
 router.delete("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.deleteSlab);
-router.get("/slabs/preview", requirePermission("warehouse.outbound"), warehouseController.previewSlabCharge);
+router.get(
+  "/slabs/preview",
+  requireAnyPermission(["warehouse.outbound", "warehouse.inventory"]),
+  warehouseController.previewSlabCharge
+);
 
 router.get(
   "/item-master",
@@ -62,6 +66,24 @@ router.delete("/items/:id", requirePermission("warehouse.inventory"), warehouseC
 router.post("/outbound", requirePermission("warehouse.outbound"), warehouseController.processOutbound);
 router.get("/outbound", requireAnyPermission(["warehouse.outbound", "warehouse.reports"]), warehouseController.getOutboundLogs);
 router.patch("/outbound/:id/pay", requireAnyPermission(["warehouse.outbound", "warehouse.reports"]), warehouseController.markOutboundPaid);
+router.put("/outbound/:id", requirePermission("warehouse.outbound"), warehouseController.updateOutbound);
+router.delete("/outbound/:id", requirePermission("warehouse.outbound"), warehouseController.deleteOutbound);
+
+router.get(
+  "/rent-payments",
+  requireAnyPermission(["warehouse.inventory", "warehouse.outbound", "warehouse.customers", "warehouse.reports"]),
+  warehouseController.getRentPayments
+);
+router.post(
+  "/rent-payments",
+  requireAnyPermission(["warehouse.inventory", "warehouse.outbound", "warehouse.customers"]),
+  warehouseController.createRentPayment
+);
+router.delete(
+  "/rent-payments/:id",
+  requireAnyPermission(["warehouse.inventory", "warehouse.outbound"]),
+  warehouseController.deleteRentPayment
+);
 
 router.get("/gate-passes", requirePermission("warehouse.gate_passes"), warehouseController.getGatePasses);
 router.patch("/gate-passes/:id/verify", requirePermission("warehouse.gate_passes"), warehouseController.verifyGatePass);
@@ -108,6 +130,22 @@ router.delete(
   "/units/:id",
   requireAnyPermission(["warehouse.settings", "warehouse.item_master"]),
   warehouseController.deleteUnit
+);
+
+router.get(
+  "/rooms",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.inventory"]),
+  warehouseController.getRooms
+);
+router.post(
+  "/rooms",
+  requireAnyPermission(["warehouse.settings", "warehouse.in"]),
+  warehouseController.createRoom
+);
+router.delete(
+  "/rooms/:id",
+  requirePermission("warehouse.settings"),
+  warehouseController.deleteRoom
 );
 
 module.exports = router;

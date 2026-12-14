@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
+  Banknote,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,7 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import api from "../../api/axios";
-import { printGatePassSlip } from "../../lib/printGatePass";
+import { printGatePassSlip, printRentReceipt, printProformaInvoice } from "../../lib/printGatePass";
 import { useToast } from "../../hooks/use-toast";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -36,6 +37,19 @@ export default function InventoryTable() {
   const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [rentModalItem, setRentModalItem] = useState(null);
+  const [rentForm, setRentForm] = useState({
+    amount: "",
+    payment_date: new Date().toISOString().slice(0, 10),
+    payment_method: "Cash",
+    slab_plan_id: "",
+    notes: "",
+  });
+  const [rentPreview, setRentPreview] = useState(null);
+  const [rentHistory, setRentHistory] = useState([]);
+  const [slabPlans, setSlabPlans] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [savingRent, setSavingRent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -53,7 +67,34 @@ export default function InventoryTable() {
   }, []);
   useEffect(() => {
     load();
+    api
+      .get("/warehouse/slab-plans")
+      .then((res) => setSlabPlans(res.data || []))
+      .catch(() => {});
+    api
+      .get("/warehouse/rooms")
+      .then((res) => setRooms(res.data || []))
+      .catch(() => {});
   }, [load]);
+
+  useEffect(() => {
+    if (!rentModalItem || !rentForm.payment_date) {
+      setRentPreview(null);
+      return;
+    }
+    api
+      .get("/warehouse/slabs/preview", {
+        params: {
+          inDate: String(rentModalItem.in_date).slice(0, 10),
+          outDate: rentForm.payment_date,
+          quantity: Number(rentModalItem.remaining_quantity || 0),
+          item_name: rentModalItem.item_name,
+          plan_id: rentForm.slab_plan_id || undefined,
+        },
+      })
+      .then((res) => setRentPreview(res.data))
+      .catch(() => setRentPreview(null));
+  }, [rentModalItem, rentForm.payment_date, rentForm.slab_plan_id]);
   const today = new Date().toISOString().slice(0, 10);
   const isOverdue = (item) =>
     item.owner_type === "outside" &&
@@ -313,6 +354,37 @@ export default function InventoryTable() {
                         >
                           <Printer size={15} />
                         </button>
+                        {item.owner_type === "outside" && Number(item.remaining_quantity) > 0 && (
+                          <button
+                            type="button"
+                            title="Record Storage Rent / Advance Payment"
+                            aria-label={`Pay rent for ${item.batch_code}`}
+                            onClick={() => {
+                              const itemName = String(item.item_name || "").trim().toLowerCase();
+                              const matchedPlan =
+                                slabPlans.find(
+                                  (p) => String(p.default_item_name || "").trim().toLowerCase() === itemName
+                                ) ||
+                                slabPlans.find((p) => p.is_default) ||
+                                slabPlans[0];
+                              setRentModalItem(item);
+                              setRentForm({
+                                amount: "",
+                                payment_date: new Date().toISOString().slice(0, 10),
+                                payment_method: "Cash",
+                                slab_plan_id: matchedPlan ? String(matchedPlan.id) : "",
+                                notes: "",
+                              });
+                              api
+                                .get("/warehouse/rent-payments", { params: { item_id: item.id } })
+                                .then((res) => setRentHistory(res.data || []))
+                                .catch(() => setRentHistory([]));
+                            }}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-amber-600 hover:bg-amber-50"
+                          >
+                            <Banknote size={15} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -411,17 +483,50 @@ export default function InventoryTable() {
                   <Label htmlFor="inventory-location">
                     Room / Rack Location
                   </Label>
-                  <Input
+                  <select
                     id="inventory-location"
-                    value={editing.storage_location || ""}
-                    onChange={(event) =>
+                    className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
+                    value={
+                      rooms.some((r) => r.name === (editing.storage_location || "")) || !(editing.storage_location || "")
+                        ? editing.storage_location || ""
+                        : "__custom__"
+                    }
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      if (val === "__custom__") {
+                        setEditing({ ...editing, storage_location: " " });
+                        return;
+                      }
+                      const matched = rooms.find((r) => r.name === val);
                       setEditing({
                         ...editing,
-                        storage_location: event.target.value,
-                      })
-                    }
-                    placeholder="e.g. Room A - Rack 3"
-                  />
+                        storage_location: val,
+                        storage_temp: matched?.default_temp || editing.storage_temp,
+                      });
+                    }}
+                  >
+                    <option value="">-- Select Room / Rack --</option>
+                    {rooms.map((r) => (
+                      <option key={r.id} value={r.name}>
+                        {r.name}{r.default_temp ? ` (${r.default_temp})` : ""}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Type Custom Location...</option>
+                  </select>
+                  {(editing.storage_location || "") !== "" &&
+                    !rooms.some((r) => r.name === editing.storage_location) && (
+                      <Input
+                        className="mt-2"
+                        value={(editing.storage_location || "").trimStart()}
+                        onChange={(event) =>
+                          setEditing({
+                            ...editing,
+                            storage_location: event.target.value,
+                          })
+                        }
+                        placeholder="e.g. Room A - Rack 3"
+                      />
+                    )}
                 </div>
                 <div>
                   <Label htmlFor="inventory-temp">Cooling Temp</Label>
@@ -510,8 +615,273 @@ export default function InventoryTable() {
                   <span className="text-slate-500">Notes:</span> {viewing.notes}
                 </div>
               )}
+              {viewing.owner_type === "outside" && Number(viewing.remaining_quantity) > 0 && viewing.expected_out_date && (
+                <div className="col-span-2 pt-2 flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={async () => {
+                      const target = String(viewing.expected_out_date).slice(0, 10);
+                      const res = await api.get("/warehouse/slabs/preview", {
+                        params: {
+                          inDate: String(viewing.in_date).slice(0, 10),
+                          outDate: target,
+                          quantity: Number(viewing.remaining_quantity || 0),
+                          item_name: viewing.item_name,
+                        },
+                      });
+                      printProformaInvoice({ item: viewing, preview: res.data, targetDate: target });
+                    }}
+                  >
+                    <Printer size={14} />
+                    Print Temporary Token Invoice (to {String(viewing.expected_out_date).slice(0, 10)})
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Record Storage Rent / Advance Payment Dialog */}
+      <Dialog open={Boolean(rentModalItem)} onOpenChange={(next) => !next && !savingRent && setRentModalItem(null)}>
+        <DialogContent className="cooling-in-modal inventory-edit-modal">
+          <DialogHeader className="cooling-form-header">
+            <DialogTitle>Record Storage Rent / Advance</DialogTitle>
+            <DialogDescription>
+              {rentModalItem?.customer_name || "Outside Customer"} • {rentModalItem?.item_name} ({rentModalItem?.batch_code})
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingRent(true);
+              try {
+                const res = await api.post("/warehouse/rent-payments", {
+                  item_id: rentModalItem.id,
+                  ...rentForm,
+                });
+                toast({
+                  title: "Rent Payment Recorded",
+                  description: `Receipt ${res.data.receipt_no} • Rs. ${Number(res.data.amount).toFixed(2)} (${res.data.payment_method})`,
+                });
+                const shouldPrint = rentForm._printAfterSave;
+                const receiptPayload = {
+                  ...res.data,
+                  customer_phone: rentModalItem.customer_phone,
+                };
+                setRentModalItem(null);
+                load();
+                if (shouldPrint) {
+                  printRentReceipt(receiptPayload);
+                }
+              } catch (err) {
+                toast({
+                  title: "Error",
+                  description: err.response?.data?.message || "Failed to record rent payment",
+                  variant: "destructive",
+                });
+              } finally {
+                setSavingRent(false);
+              }
+            }}
+            className="cooling-form-layout"
+          >
+            <div className="cooling-form-card space-y-3">
+              {rentPreview && (() => {
+                const rentUpToDate = Number(rentPreview.totalCharge || 0);
+                const advPaid = Number(rentModalItem?.available_advance || 0);
+                const balanceDue = Math.max(0, rentUpToDate - advPaid);
+                return (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2 text-xs text-amber-950">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        IN: <strong>{String(rentModalItem?.in_date).slice(0, 10)}</strong> →{" "}
+                        <strong>{rentPreview.daysStored} days</strong> stored
+                      </span>
+                      <span>
+                        Stock: <strong>{rentModalItem?.remaining_quantity} {rentModalItem?.unit}</strong>
+                      </span>
+                    </div>
+                    <div className="text-slate-700">
+                      Slab: <strong>{rentPreview.planName}</strong> ({rentPreview.slabDescription}) @{" "}
+                      <strong>Rs. {rentPreview.ratePerUnit ?? rentPreview.ratePerDay}/{rentModalItem?.unit}</strong>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-amber-200/80">
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase">Rent Up to Date</div>
+                        <div className="font-bold text-slate-900">Rs. {rentUpToDate.toFixed(2)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase">Already Paid</div>
+                        <div className="font-bold text-emerald-700">Rs. {advPaid.toFixed(2)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase">Balance Due</div>
+                        <div className="font-bold text-rose-700">Rs. {balanceDue.toFixed(2)}</div>
+                      </div>
+                    </div>
+                    {balanceDue > 0 && (
+                      <div className="pt-1 flex flex-wrap justify-end gap-2">
+                        {rentModalItem?.expected_out_date && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRentForm((prev) => ({
+                                ...prev,
+                                payment_date: String(rentModalItem.expected_out_date).slice(0, 10),
+                              }))
+                            }
+                            className="rounded-md border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 px-2.5 py-1 text-[11px] font-semibold transition"
+                          >
+                            Use Expected Out ({String(rentModalItem.expected_out_date).slice(0, 10)})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            printProformaInvoice({
+                              item: rentModalItem,
+                              preview: rentPreview,
+                              targetDate: rentForm.payment_date,
+                            })
+                          }
+                          className="rounded-md border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 px-2.5 py-1 text-[11px] font-semibold transition"
+                        >
+                          Print Temp Invoice
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRentForm((prev) => ({ ...prev, amount: balanceDue.toFixed(2) }))}
+                          className="rounded-md bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[11px] font-semibold transition"
+                        >
+                          Fill Balance (Rs. {balanceDue.toFixed(2)})
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {slabPlans.length > 0 && (
+                <div>
+                  <Label>Slab Plan (for calculation)</Label>
+                  <select
+                    className="w-full h-9 mt-1 rounded-md border border-input bg-white px-3 text-xs"
+                    value={rentForm.slab_plan_id}
+                    onChange={(e) => setRentForm({ ...rentForm, slab_plan_id: e.target.value })}
+                  >
+                    {slabPlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.plan_name}{p.default_item_name ? ` (Default: ${p.default_item_name})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Label>Amount Paid (Rs.) *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    required
+                    value={rentForm.amount}
+                    onChange={(e) => setRentForm({ ...rentForm, amount: e.target.value })}
+                    placeholder="e.g. 5000"
+                  />
+                </div>
+                <div>
+                  <Label>Payment Date *</Label>
+                  <Input
+                    type="date"
+                    required
+                    value={rentForm.payment_date}
+                    onChange={(e) => setRentForm({ ...rentForm, payment_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Payment Method</Label>
+                <select
+                  className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
+                  value={rentForm.payment_method}
+                  onChange={(e) => setRentForm({ ...rentForm, payment_method: e.target.value })}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+              <div>
+                <Label>Notes (Period / Remarks)</Label>
+                <Input
+                  value={rentForm.notes}
+                  onChange={(e) => setRentForm({ ...rentForm, notes: e.target.value })}
+                  placeholder="e.g. 1st month place rent advance"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" disabled={savingRent} onClick={() => setRentModalItem(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={savingRent}
+                  onClick={() => setRentForm((prev) => ({ ...prev, _printAfterSave: false }))}
+                >
+                  {savingRent ? "Saving..." : "Record Only"}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingRent}
+                  className="cooling-form-submit gap-1.5"
+                  onClick={() => setRentForm((prev) => ({ ...prev, _printAfterSave: true }))}
+                >
+                  <Printer size={14} />
+                  {savingRent ? "Saving..." : "Record & Print Receipt"}
+                </Button>
+              </div>
+
+              {rentHistory.length > 0 && (
+                <div className="pt-3 border-t border-slate-200 space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Previous Rent Payments on This Batch
+                  </div>
+                  <div className="max-h-28 overflow-y-auto space-y-1">
+                    {rentHistory.map((h) => (
+                      <div
+                        key={h.id}
+                        className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs"
+                      >
+                        <span className="text-slate-600">
+                          {String(h.payment_date).slice(0, 10)} • {h.receipt_no} ({h.payment_method})
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-emerald-700">
+                            Rs. {Number(h.amount).toFixed(2)}
+                          </span>
+                          <button
+                            type="button"
+                            title="Print rent receipt"
+                            onClick={() => printRentReceipt(h)}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                          >
+                            <Printer size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

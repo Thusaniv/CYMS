@@ -3,6 +3,7 @@ const AuditLog = require("../models/AuditLog");
 const NumberSeries = require("../models/NumberSeries");
 const PrintConfig = require("../models/PrintConfig");
 const WarehouseUnit = require("../models/WarehouseUnit");
+const WarehouseRoom = require("../models/WarehouseRoom");
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -308,6 +309,68 @@ exports.getOutboundLogs = async (req, res) => {
   }
 };
 
+exports.updateOutbound = async (req, res) => {
+  try {
+    const ok = await Warehouse.updateOutbound(req.params.id, req.body);
+    if (!ok) return res.status(404).json({ message: "Outbound log not found" });
+    await AuditLog.log(req, "warehouse", "UPDATE_OUTBOUND", `Updated outbound log #${req.params.id}`);
+    res.json({ message: "Outbound record updated" });
+  } catch (err) {
+    console.error("UPDATE OUTBOUND ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.deleteOutbound = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteOutbound(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Outbound log not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_OUTBOUND", `Deleted outbound log #${req.params.id} and restored stock`);
+    res.json({ message: "Outbound record deleted and stock restored" });
+  } catch (err) {
+    console.error("DELETE OUTBOUND ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getRentPayments = async (req, res) => {
+  try {
+    const rows = await Warehouse.getRentPayments(req.query.item_id || null);
+    res.json(rows);
+  } catch (err) {
+    console.error("GET RENT PAYMENTS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createRentPayment = async (req, res) => {
+  try {
+    const payment = await Warehouse.createRentPayment(req.body);
+    await AuditLog.log(
+      req,
+      "warehouse",
+      "CREATE_RENT_PAYMENT",
+      `Rent payment ${payment.receipt_no} for ${payment.batch_code}: Rs.${payment.amount} (${payment.payment_method})`
+    );
+    res.status(201).json(payment);
+  } catch (err) {
+    console.error("CREATE RENT PAYMENT ERROR:", err);
+    res.status(400).json({ message: err.message || "Failed to record rent payment" });
+  }
+};
+
+exports.deleteRentPayment = async (req, res) => {
+  try {
+    const ok = await Warehouse.deleteRentPayment(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Rent payment not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_RENT_PAYMENT", `Deleted rent payment #${req.params.id}`);
+    res.json({ message: "Rent payment deleted" });
+  } catch (err) {
+    console.error("DELETE RENT PAYMENT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 exports.getGatePasses = async (req, res) => {
   try {
     const passes = await Warehouse.getGatePasses();
@@ -502,6 +565,41 @@ exports.deleteUnit = async (req, res) => {
     res.json({ message: "Unit deleted" });
   } catch (err) {
     console.error("DELETE UNIT ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getRooms = async (req, res) => {
+  try {
+    const rooms = await WarehouseRoom.getAll();
+    res.json(rooms);
+  } catch (err) {
+    console.error("GET ROOMS ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createRoom = async (req, res) => {
+  try {
+    const result = await WarehouseRoom.create(req.body || {});
+    if (!result.existed) {
+      await AuditLog.log(req, "warehouse", "CREATE_ROOM", `Created room ${result.room.name}`);
+    }
+    res.status(result.existed ? 200 : 201).json(result.room);
+  } catch (err) {
+    console.error("CREATE ROOM ERROR:", err);
+    res.status(400).json({ message: err.message || "Failed to create room" });
+  }
+};
+
+exports.deleteRoom = async (req, res) => {
+  try {
+    const ok = await WarehouseRoom.remove(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Room not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_ROOM", `Deleted room #${req.params.id}`);
+    res.json({ message: "Room deleted" });
+  } catch (err) {
+    console.error("DELETE ROOM ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

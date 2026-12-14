@@ -8,10 +8,16 @@ import {
   Eye,
   Home,
   Package,
+  Pencil,
   Printer,
   Search,
+  Trash2,
 } from "lucide-react";
 import { WarehouseLayout } from "../../components/layouts/WarehouseLayout";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { useToast } from "../../hooks/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -43,7 +49,22 @@ export default function WarehouseOutbound() {
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [editForm, setEditForm] = useState({
+    out_date: "",
+    invoice_no: "",
+    lorry_no: "",
+    person_name: "",
+    person_id_no: "",
+    payment_status: "paid",
+    payment_method: "Cash",
+    notes: "",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -315,6 +336,40 @@ export default function WarehouseOutbound() {
                                 <Banknote size={15} />
                               </button>
                             )}
+                          {hasPermission(user, "warehouse.outbound") && (
+                            <>
+                              <button
+                                type="button"
+                                className={iconButton}
+                                title="Edit outbound record"
+                                aria-label={`Edit ${record.batch_code}`}
+                                onClick={() => {
+                                  setEditingRecord(record);
+                                  setEditForm({
+                                    out_date: record.out_date ? String(record.out_date).slice(0, 10) : "",
+                                    invoice_no: record.invoice_no || "",
+                                    lorry_no: record.lorry_no || "",
+                                    person_name: record.person_name || "",
+                                    person_id_no: record.person_id_no || "",
+                                    payment_status: record.payment_status || "paid",
+                                    payment_method: record.payment_method || "Cash",
+                                    notes: record.notes || "",
+                                  });
+                                }}
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-rose-600 hover:bg-rose-50"
+                                title="Delete & restore stock"
+                                aria-label={`Delete ${record.batch_code}`}
+                                onClick={() => setDeletingRecord(record)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -474,6 +529,160 @@ export default function WarehouseOutbound() {
                   )}
               </>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Outbound Dialog */}
+        <Dialog open={Boolean(editingRecord)} onOpenChange={(next) => !next && !savingEdit && setEditingRecord(null)}>
+          <DialogContent className="cooling-in-modal inventory-edit-modal">
+            <DialogHeader className="cooling-form-header">
+              <DialogTitle>Edit Outbound — {editingRecord?.batch_code}</DialogTitle>
+              <DialogDescription>
+                Update out date, transport/person details, payment status, or notes.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingEdit(true);
+                try {
+                  await api.put(`/warehouse/outbound/${editingRecord.id}`, editForm);
+                  toast({ title: "Updated", description: "Outbound record updated" });
+                  setEditingRecord(null);
+                  load();
+                } catch (err) {
+                  toast({
+                    title: "Error",
+                    description: err.response?.data?.message || "Failed to update outbound record",
+                    variant: "destructive",
+                  });
+                } finally {
+                  setSavingEdit(false);
+                }
+              }}
+              className="cooling-form-layout"
+            >
+              <div className="cooling-form-card space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Out Date</Label>
+                    <Input
+                      type="date"
+                      value={editForm.out_date}
+                      onChange={(e) => setEditForm({ ...editForm, out_date: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label>Invoice Ref</Label>
+                    <Input
+                      value={editForm.invoice_no}
+                      onChange={(e) => setEditForm({ ...editForm, invoice_no: e.target.value })}
+                      placeholder="Optional invoice ref"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label>Lorry / Vehicle No</Label>
+                    <Input
+                      value={editForm.lorry_no}
+                      onChange={(e) => setEditForm({ ...editForm, lorry_no: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label>Driver / Person</Label>
+                    <Input
+                      value={editForm.person_name}
+                      onChange={(e) => setEditForm({ ...editForm, person_name: e.target.value })}
+                    />
+                  </div>
+                </div>
+                {editingRecord?.outbound_path === "outside_customer_pickup" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <Label>Payment Status</Label>
+                      <select
+                        className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
+                        value={editForm.payment_status}
+                        onChange={(e) => setEditForm({ ...editForm, payment_status: e.target.value })}
+                      >
+                        <option value="paid">Paid</option>
+                        <option value="pending">Pending</option>
+                      </select>
+                    </div>
+                    <div>
+                      <Label>Payment Method</Label>
+                      <select
+                        className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
+                        value={editForm.payment_method}
+                        onChange={(e) => setEditForm({ ...editForm, payment_method: e.target.value })}
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cheque">Cheque</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <Label>Notes</Label>
+                  <Input
+                    value={editForm.notes}
+                    onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" disabled={savingEdit} onClick={() => setEditingRecord(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={savingEdit} className="cooling-form-submit">
+                    {savingEdit ? "Saving..." : "Save Changes"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Outbound Confirmation */}
+        <Dialog open={Boolean(deletingRecord)} onOpenChange={(next) => !next && !deletingBusy && setDeletingRecord(null)}>
+          <DialogContent className="cooling-in-modal inventory-edit-modal">
+            <DialogHeader className="cooling-form-header">
+              <DialogTitle>Delete outbound record?</DialogTitle>
+              <DialogDescription>
+                Remove outbound dispatch for <strong>{deletingRecord?.batch_code}</strong> ({deletingRecord?.quantity_out} {deletingRecord?.unit})? This will restore the quantity back into cooling store inventory.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-2 px-6 pb-6">
+              <Button type="button" variant="outline" disabled={deletingBusy} onClick={() => setDeletingRecord(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deletingBusy}
+                onClick={async () => {
+                  setDeletingBusy(true);
+                  try {
+                    await api.delete(`/warehouse/outbound/${deletingRecord.id}`);
+                    toast({ title: "Deleted", description: "Outbound deleted and stock restored" });
+                    setDeletingRecord(null);
+                    load();
+                  } catch (err) {
+                    toast({
+                      title: "Error",
+                      description: err.response?.data?.message || "Failed to delete outbound",
+                      variant: "destructive",
+                    });
+                  } finally {
+                    setDeletingBusy(false);
+                  }
+                }}
+              >
+                {deletingBusy ? "Deleting..." : "Delete & Restore"}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
       </div>
