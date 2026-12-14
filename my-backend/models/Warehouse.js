@@ -145,11 +145,14 @@ class Warehouse {
     }));
   }
 
-  static async createSlabPlan({ plan_name, default_item_name, is_default, description, tiers = [] }) {
+  static async createSlabPlan({ plan_name, default_item_name, default_category, is_default, description, tiers = [] }) {
     const cleanName = String(plan_name || "").trim();
     if (!cleanName) throw new Error("Slab plan name is required");
     const cleanItem = default_item_name && String(default_item_name).trim()
       ? String(default_item_name).trim()
+      : null;
+    const cleanCat = default_category && String(default_category).trim()
+      ? String(default_category).trim()
       : null;
 
     if (is_default) {
@@ -157,8 +160,8 @@ class Warehouse {
     }
 
     const [planRes] = await db.query(
-      "INSERT INTO warehouse_slab_plans (plan_name, default_item_name, is_default, description) VALUES (?, ?, ?, ?)",
-      [cleanName, cleanItem, is_default ? 1 : 0, description || null]
+      "INSERT INTO warehouse_slab_plans (plan_name, default_item_name, default_category, is_default, description) VALUES (?, ?, ?, ?, ?)",
+      [cleanName, cleanItem, cleanCat, is_default ? 1 : 0, description || null]
     );
     const planId = planRes.insertId;
 
@@ -178,11 +181,14 @@ class Warehouse {
     return planId;
   }
 
-  static async updateSlabPlan(id, { plan_name, default_item_name, is_default, description, tiers = [] }) {
+  static async updateSlabPlan(id, { plan_name, default_item_name, default_category, is_default, description, tiers = [] }) {
     const cleanName = String(plan_name || "").trim();
     if (!cleanName) throw new Error("Slab plan name is required");
     const cleanItem = default_item_name && String(default_item_name).trim()
       ? String(default_item_name).trim()
+      : null;
+    const cleanCat = default_category && String(default_category).trim()
+      ? String(default_category).trim()
       : null;
 
     if (is_default) {
@@ -190,8 +196,8 @@ class Warehouse {
     }
 
     const [res] = await db.query(
-      "UPDATE warehouse_slab_plans SET plan_name = ?, default_item_name = ?, is_default = ?, description = ? WHERE id = ?",
-      [cleanName, cleanItem, is_default ? 1 : 0, description || null, id]
+      "UPDATE warehouse_slab_plans SET plan_name = ?, default_item_name = ?, default_category = ?, is_default = ?, description = ? WHERE id = ?",
+      [cleanName, cleanItem, cleanCat, is_default ? 1 : 0, description || null, id]
     );
     if (res.affectedRows === 0) return false;
 
@@ -261,7 +267,7 @@ class Warehouse {
     return res.affectedRows > 0;
   }
 
-  static async calculateSlabCharge(inDate, outDate, quantity = 1, itemName = null, planId = null) {
+  static async calculateSlabCharge(inDate, outDate, quantity = 1, itemName = null, planId = null, itemCategory = null) {
     const start = new Date(inDate);
     const end = new Date(outDate);
     start.setHours(0, 0, 0, 0);
@@ -272,6 +278,7 @@ class Warehouse {
 
     const plans = await this.getSlabPlans();
     const targetItem = String(itemName || "").trim().toLowerCase();
+    const targetCategory = String(itemCategory || "").trim().toLowerCase();
 
     let selectedPlan = null;
     if (planId) {
@@ -281,6 +288,12 @@ class Warehouse {
       selectedPlan =
         plans.find(
           (p) => String(p.default_item_name || "").trim().toLowerCase() === targetItem
+        ) || null;
+    }
+    if (!selectedPlan && targetCategory) {
+      selectedPlan =
+        plans.find(
+          (p) => String(p.default_category || "").trim().toLowerCase() === targetCategory
         ) || null;
     }
     if (!selectedPlan) {
@@ -637,7 +650,7 @@ class Warehouse {
     let totalCharge = 0;
 
     if (outbound_path === "outside_customer_pickup") {
-      const calc = await this.calculateSlabCharge(item.in_date, out_date, qtyOut, item.item_name, slab_plan_id || null);
+      const calc = await this.calculateSlabCharge(item.in_date, out_date, qtyOut, item.item_name, slab_plan_id || null, item.category || null);
       daysStored = calc.daysStored;
       slabRate = calc.ratePerUnit;
       grossCharge = calc.totalCharge;

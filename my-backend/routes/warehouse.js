@@ -148,4 +148,20 @@ router.delete(
   warehouseController.deleteRoom
 );
 
+router.get(
+  "/categories",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.item_master", "warehouse.inventory", "warehouse.slabs"]),
+  warehouseController.getCategories
+);
+router.post(
+  "/categories",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.item_master"]),
+  warehouseController.createCategory
+);
+router.delete(
+  "/categories/:id",
+  requireAnyPermission(["warehouse.settings", "warehouse.item_master"]),
+  warehouseController.deleteCategory
+);
+
 module.exports = router;

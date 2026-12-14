@@ -46,6 +46,7 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
   const [customers, setCustomers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
   const [rooms, setRooms] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([
     { name: "boxes", label: "Boxes" },
     { name: "kg", label: "Kg" },
@@ -141,6 +142,10 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
     api
       .get("/warehouse/rooms")
       .then((res) => setRooms(res.data || []))
+      .catch(() => {});
+    api
+      .get("/warehouse/categories")
+      .then((res) => setCategories(res.data || []))
       .catch(() => {});
   }, []);
 
@@ -595,9 +600,8 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                           })
                         }
                       />
-                      <Input
-                        className="h-8 text-xs bg-white"
-                        placeholder="Category"
+                      <select
+                        className="w-full h-8 rounded-md border border-input bg-white px-2 text-xs"
                         value={newMasterItem.category}
                         onChange={(e) =>
                           setNewMasterItem({
@@ -605,7 +609,14 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                             category: e.target.value,
                           })
                         }
-                      />
+                      >
+                        <option value="">-- Category --</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
                       <select
                         className="w-full h-8 rounded-md border border-input bg-white px-2 text-xs"
                         value={newMasterItem.default_unit}
@@ -664,14 +675,37 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                 </div>
                 <div>
                   <Label className="text-xs font-semibold">Category</Label>
-                  <Input
-                    className="h-9 mt-1"
-                    value={form.category}
-                    onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
+                  <select
+                    className="w-full h-9 mt-1 rounded-md border border-input bg-background px-3 text-sm"
+                    value={
+                      categories.some((c) => c.name === form.category) || form.category === ""
+                        ? form.category
+                        : "__custom__"
                     }
-                    placeholder="e.g. Seafood, Produce"
-                  />
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, category: val === "__custom__" ? " " : val });
+                    }}
+                  >
+                    <option value="">-- Select Category --</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Type Custom Category...</option>
+                  </select>
+                  {form.category !== "" &&
+                    !categories.some((c) => c.name === form.category) && (
+                      <Input
+                        className="h-9 mt-2"
+                        value={form.category.trimStart()}
+                        onChange={(e) =>
+                          setForm({ ...form, category: e.target.value })
+                        }
+                        placeholder="e.g. Seafood, Produce"
+                      />
+                    )}
                 </div>
               </div>
 

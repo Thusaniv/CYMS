@@ -34,6 +34,7 @@ const defaultTiers = () => [
 const emptyForm = () => ({
   plan_name: "",
   default_item_name: "",
+  default_category: "",
   is_default: false,
   description: "",
   tiers: defaultTiers(),
@@ -43,6 +44,7 @@ export default function SlabPricing() {
   const { toast } = useToast();
   const [plans, setPlans] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -70,6 +72,10 @@ export default function SlabPricing() {
     api
       .get("/warehouse/item-master")
       .then((res) => setItemMaster(res.data || []))
+      .catch(() => {});
+    api
+      .get("/warehouse/categories")
+      .then((res) => setCategories(res.data || []))
       .catch(() => {});
   }, [load]);
 
@@ -156,7 +162,7 @@ export default function SlabPricing() {
   };
 
   const filtered = plans.filter((p) =>
-    [p.plan_name, p.default_item_name, p.description, ...(p.tiers || []).map((t) => `${t.min_days}-${t.max_days} ${t.rate_per_day}`)]
+    [p.plan_name, p.default_item_name, p.default_category, p.description, ...(p.tiers || []).map((t) => `${t.min_days}-${t.max_days} ${t.rate_per_day}`)]
       .some((v) => String(v ?? "").toLowerCase().includes(search.trim().toLowerCase()))
   );
 
@@ -243,12 +249,18 @@ export default function SlabPricing() {
                     <div className="space-y-1.5">
                       <h3 className="text-base font-bold text-slate-900">{plan.plan_name}</h3>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {plan.default_item_name ? (
+                        {plan.default_item_name && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
                             <Package size={12} />
-                            Default: {plan.default_item_name}
+                            Item: {plan.default_item_name}
                           </span>
-                        ) : (
+                        )}
+                        {plan.default_category && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-800">
+                            Category: {plan.default_category}
+                          </span>
+                        )}
+                        {!plan.default_item_name && !plan.default_category && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                             General Plan
                           </span>
@@ -271,6 +283,7 @@ export default function SlabPricing() {
                           setForm({
                             plan_name: plan.plan_name || "",
                             default_item_name: plan.default_item_name || "",
+                            default_category: plan.default_category || "",
                             is_default: Boolean(plan.is_default),
                             description: plan.description || "",
                             tiers:
@@ -352,7 +365,7 @@ export default function SlabPricing() {
           </DialogHeader>
           <form onSubmit={savePlan} className="cooling-form-layout flex flex-col gap-3 p-4">
             <div className="cooling-form-card space-y-4 min-w-0 rounded-[10px] border border-slate-200 bg-white p-[18px] [&_label]:text-xs [&_label]:font-semibold [&_label]:text-slate-600">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <Label htmlFor="plan-name">Slab Plan Name *</Label>
                   <Input
@@ -360,11 +373,11 @@ export default function SlabPricing() {
                     required
                     value={form.plan_name}
                     onChange={(e) => setForm({ ...form, plan_name: e.target.value })}
-                    placeholder="e.g. Fish Standard, Oil Rate"
+                    placeholder="e.g. Fish Standard, Seafood Slab"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="plan-item">Auto-Default for Item (Optional)</Label>
+                  <Label htmlFor="plan-item">Auto-Default for Item</Label>
                   <select
                     id="plan-item"
                     className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
@@ -378,7 +391,7 @@ export default function SlabPricing() {
                       setForm({ ...form, default_item_name: val === "__custom__" ? " " : val });
                     }}
                   >
-                    <option value="">-- None (Select when billing) --</option>
+                    <option value="">-- None --</option>
                     {itemMaster.map((m) => (
                       <option key={m.id} value={m.item_name}>
                         {m.item_name}{m.category ? ` (${m.category})` : ""}
@@ -392,7 +405,40 @@ export default function SlabPricing() {
                         className="mt-2 h-9"
                         value={form.default_item_name.trimStart()}
                         onChange={(e) => setForm({ ...form, default_item_name: e.target.value })}
-                        placeholder="Type custom item name (e.g. Fish, Oil)"
+                        placeholder="Type custom item name"
+                      />
+                    )}
+                </div>
+                <div>
+                  <Label htmlFor="plan-category">Auto-Default for Category</Label>
+                  <select
+                    id="plan-category"
+                    className="w-full h-10 mt-1 rounded-md border border-input bg-white px-3 text-sm"
+                    value={
+                      categories.some((c) => c.name === form.default_category) || form.default_category === ""
+                        ? form.default_category
+                        : "__custom__"
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, default_category: val === "__custom__" ? " " : val });
+                    }}
+                  >
+                    <option value="">-- None --</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Type Custom Category...</option>
+                  </select>
+                  {form.default_category !== "" &&
+                    !categories.some((c) => c.name === form.default_category) && (
+                      <Input
+                        className="mt-2 h-9"
+                        value={form.default_category.trimStart()}
+                        onChange={(e) => setForm({ ...form, default_category: e.target.value })}
+                        placeholder="Type custom category"
                       />
                     )}
                 </div>

@@ -4,6 +4,7 @@ const NumberSeries = require("../models/NumberSeries");
 const PrintConfig = require("../models/PrintConfig");
 const WarehouseUnit = require("../models/WarehouseUnit");
 const WarehouseRoom = require("../models/WarehouseRoom");
+const WarehouseCategory = require("../models/WarehouseCategory");
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -148,7 +149,7 @@ exports.deleteSlabPlan = async (req, res) => {
 
 exports.previewSlabCharge = async (req, res) => {
   try {
-    const { inDate, outDate, quantity, item_name, plan_id } = req.query;
+    const { inDate, outDate, quantity, item_name, item_category, plan_id } = req.query;
     if (!inDate || !outDate) {
       return res.status(400).json({ message: "inDate and outDate are required" });
     }
@@ -157,7 +158,8 @@ exports.previewSlabCharge = async (req, res) => {
       outDate,
       quantity || 1,
       item_name || null,
-      plan_id || null
+      plan_id || null,
+      item_category || null
     );
     res.json(calc);
   } catch (err) {
@@ -600,6 +602,41 @@ exports.deleteRoom = async (req, res) => {
     res.json({ message: "Room deleted" });
   } catch (err) {
     console.error("DELETE ROOM ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.getCategories = async (req, res) => {
+  try {
+    const rows = await WarehouseCategory.getAll();
+    res.json(rows);
+  } catch (err) {
+    console.error("GET CATEGORIES ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.createCategory = async (req, res) => {
+  try {
+    const result = await WarehouseCategory.create(req.body?.name);
+    if (!result.existed) {
+      await AuditLog.log(req, "warehouse", "CREATE_CATEGORY", `Created category ${result.category.name}`);
+    }
+    res.status(result.existed ? 200 : 201).json(result.category);
+  } catch (err) {
+    console.error("CREATE CATEGORY ERROR:", err);
+    res.status(400).json({ message: err.message || "Failed to create category" });
+  }
+};
+
+exports.deleteCategory = async (req, res) => {
+  try {
+    const ok = await WarehouseCategory.remove(req.params.id);
+    if (!ok) return res.status(404).json({ message: "Category not found" });
+    await AuditLog.log(req, "warehouse", "DELETE_CATEGORY", `Deleted category #${req.params.id}`);
+    res.json({ message: "Category deleted" });
+  } catch (err) {
+    console.error("DELETE CATEGORY ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 };

@@ -89,6 +89,7 @@ export default function InventoryTable() {
           outDate: rentForm.payment_date,
           quantity: Number(rentModalItem.remaining_quantity || 0),
           item_name: rentModalItem.item_name,
+          item_category: rentModalItem.category || undefined,
           plan_id: rentForm.slab_plan_id || undefined,
         },
       })
@@ -361,10 +362,16 @@ export default function InventoryTable() {
                             aria-label={`Pay rent for ${item.batch_code}`}
                             onClick={() => {
                               const itemName = String(item.item_name || "").trim().toLowerCase();
+                              const itemCat = String(item.category || "").trim().toLowerCase();
                               const matchedPlan =
                                 slabPlans.find(
                                   (p) => String(p.default_item_name || "").trim().toLowerCase() === itemName
                                 ) ||
+                                (itemCat
+                                  ? slabPlans.find(
+                                      (p) => String(p.default_category || "").trim().toLowerCase() === itemCat
+                                    )
+                                  : null) ||
                                 slabPlans.find((p) => p.is_default) ||
                                 slabPlans[0];
                               setRentModalItem(item);

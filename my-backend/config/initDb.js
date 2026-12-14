@@ -82,11 +82,13 @@ async function initDb() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         plan_name VARCHAR(120) NOT NULL,
         default_item_name VARCHAR(150) NULL,
+        default_category VARCHAR(100) NULL,
         is_default TINYINT(1) NOT NULL DEFAULT 0,
         description VARCHAR(200) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    await ensureColumn("warehouse_slab_plans", "default_category", "VARCHAR(100) NULL");
 
     await db.query(`
       CREATE TABLE IF NOT EXISTS warehouse_slabs (
@@ -398,6 +400,29 @@ async function initDb() {
           ('Room A - Rack 2', '-18°C'),
           ('Room B - Rack 1', '-4°C'),
           ('Freezer Bay 1', '-20°C')
+      `);
+    }
+
+    // 14. Warehouse Categories
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS warehouse_categories (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL UNIQUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    const [whCatCount] = await db.query("SELECT COUNT(*) AS count FROM warehouse_categories");
+    if (whCatCount[0].count === 0) {
+      await db.query(`
+        INSERT INTO warehouse_categories (name)
+        VALUES
+          ('Seafood'),
+          ('Meat & Poultry'),
+          ('Dairy'),
+          ('Vegetables & Fruits'),
+          ('Oil & Fats'),
+          ('Beverages'),
+          ('General')
       `);
     }
 

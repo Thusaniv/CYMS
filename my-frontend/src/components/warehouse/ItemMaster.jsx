@@ -43,6 +43,7 @@ export default function ItemMaster() {
     { name: "bags", label: "Bags" },
     { name: "crates", label: "Crates" },
   ]);
+  const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [open, setOpen] = useState(false);
@@ -73,6 +74,10 @@ export default function ItemMaster() {
       .then((res) => {
         if (Array.isArray(res.data) && res.data.length > 0) setUnits(res.data);
       })
+      .catch(console.error);
+    api
+      .get("/warehouse/categories")
+      .then((res) => setCategories(res.data || []))
       .catch(console.error);
   }, [load]);
   const closeForm = () => {
@@ -393,14 +398,37 @@ export default function ItemMaster() {
               </div>
               <div>
                 <Label htmlFor="master-category">Category</Label>
-                <Input
+                <select
                   id="master-category"
-                  value={form.category}
-                  onChange={(event) =>
-                    setForm({ ...form, category: event.target.value })
+                  value={
+                    categories.some((c) => c.name === form.category) || form.category === ""
+                      ? form.category
+                      : "__custom__"
                   }
-                  placeholder="e.g. Seafood, Dairy, Meat"
-                />
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setForm({ ...form, category: val === "__custom__" ? " " : val });
+                  }}
+                >
+                  <option value="">-- Select Category --</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Type Custom Category...</option>
+                </select>
+                {form.category !== "" &&
+                  !categories.some((c) => c.name === form.category) && (
+                    <Input
+                      className="mt-2"
+                      value={form.category.trimStart()}
+                      onChange={(event) =>
+                        setForm({ ...form, category: event.target.value })
+                      }
+                      placeholder="e.g. Seafood, Dairy, Meat"
+                    />
+                  )}
               </div>
               <div>
                 <Label htmlFor="master-unit">Default Unit</Label>

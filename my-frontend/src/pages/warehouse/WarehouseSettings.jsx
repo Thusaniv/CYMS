@@ -22,6 +22,7 @@ import {
   X,
   Scale,
   MapPin,
+  Tags,
 } from "lucide-react";
 
 const DOC_TYPE_OPTIONS = [
@@ -100,20 +101,27 @@ export default function WarehouseSettings() {
   const [newRoom, setNewRoom] = useState({ name: "", default_temp: "-18°C" });
   const [savingRoom, setSavingRoom] = useState(false);
 
+  // Categories
+  const [categories, setCategories] = useState([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
+
   const loadAll = async () => {
     try {
-      const [compRes, tplRes, nsRes, unitRes, roomRes] = await Promise.all([
+      const [compRes, tplRes, nsRes, unitRes, roomRes, catRes] = await Promise.all([
         api.get("/warehouse/company-settings"),
         api.get("/warehouse/print-templates"),
         api.get("/warehouse/number-series"),
         api.get("/warehouse/units"),
         api.get("/warehouse/rooms"),
+        api.get("/warehouse/categories"),
       ]);
       setCompany(compRes.data || {});
       setTemplates((tplRes.data || []).filter((t) => t.template_key !== "report_header"));
       setSeriesList(nsRes.data || []);
       setUnits(unitRes.data || []);
       setRooms(roomRes.data || []);
+      setCategories(catRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -289,6 +297,36 @@ export default function WarehouseSettings() {
     }
   };
 
+  const handleCreateCategory = async (e) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) {
+      toast({ title: "Required", description: "Please enter a category name", variant: "destructive" });
+      return;
+    }
+    setSavingCategory(true);
+    try {
+      await api.post("/warehouse/categories", { name: newCategoryName.trim() });
+      setNewCategoryName("");
+      toast({ title: "Added", description: "Category added" });
+      loadAll();
+    } catch (err) {
+      toast({ title: "Error", description: err.response?.data?.message || "Failed to add category", variant: "destructive" });
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat) => {
+    if (!window.confirm(`Delete category "${cat.name}"?`)) return;
+    try {
+      await api.delete(`/warehouse/categories/${cat.id}`);
+      toast({ title: "Deleted", description: `${cat.name} removed` });
+      loadAll();
+    } catch {
+      toast({ title: "Error", description: "Failed to delete category", variant: "destructive" });
+    }
+  };
+
   return (
     <WarehouseLayout>
       <div className="mx-auto max-w-7xl space-y-4 [&_input:not([type=file]):not([type=checkbox]):not([type=radio])]:!h-8 [&_input:not([type=file]):not([type=checkbox]):not([type=radio])]:!text-xs [&_select]:!h-8 [&_select]:!text-xs">
@@ -314,6 +352,7 @@ export default function WarehouseSettings() {
                 { id: "series", label: "Number Series", icon: Hash },
                 { id: "units", label: "Units", icon: Scale },
                 { id: "rooms", label: "Rooms / Locations", icon: MapPin },
+                { id: "categories", label: "Categories", icon: Tags },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -884,6 +923,51 @@ export default function WarehouseSettings() {
                     onClick={() => handleDeleteRoom(r)}
                     className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
                     title={`Delete ${r.name}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: CATEGORIES */}
+        {activeTab === "categories" && (
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Item Categories</h2>
+                <p className="text-xs text-slate-500">
+                  Manage categories (e.g. Seafood, Meat &amp; Poultry, Dairy) used in Item Master and Cooling Store IN.
+                </p>
+              </div>
+              <form onSubmit={handleCreateCategory} className="flex items-center gap-2">
+                <Input
+                  className="h-9 w-52"
+                  placeholder="e.g. Frozen Snacks"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                />
+                <Button type="submit" disabled={savingCategory} className="h-9 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                  <Plus className="w-4 h-4" />
+                  {savingCategory ? "Adding..." : "Add Category"}
+                </Button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              {categories.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div className="text-sm font-semibold text-slate-900">{c.name}</div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(c)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    title={`Delete ${c.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

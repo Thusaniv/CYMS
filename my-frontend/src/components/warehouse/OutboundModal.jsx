@@ -109,8 +109,10 @@ export default function OutboundModal({ onCreated }) {
   useEffect(() => {
     if (activePath !== "outside_customer_pickup" || !selectedItem || slabPlans.length === 0) return;
     const itemName = String(selectedItem.item_name || "").trim().toLowerCase();
+    const itemCat = String(selectedItem.category || "").trim().toLowerCase();
     const matched =
       slabPlans.find((p) => String(p.default_item_name || "").trim().toLowerCase() === itemName) ||
+      (itemCat ? slabPlans.find((p) => String(p.default_category || "").trim().toLowerCase() === itemCat) : null) ||
       slabPlans.find((p) => p.is_default) ||
       slabPlans[0];
     if (matched) {
@@ -133,6 +135,7 @@ export default function OutboundModal({ onCreated }) {
             outDate: form.out_date,
             quantity: form.quantity_out,
             item_name: selectedItem.item_name,
+            item_category: selectedItem.category || undefined,
             plan_id: form.slab_plan_id || undefined,
           },
         })
