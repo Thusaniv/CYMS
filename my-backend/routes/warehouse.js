@@ -21,6 +21,15 @@ router.post(
 router.put("/customers/:id", requirePermission("warehouse.customers"), warehouseController.updateCustomer);
 router.delete("/customers/:id", requirePermission("warehouse.customers"), warehouseController.deleteCustomer);
 
+router.get(
+  "/slab-plans",
+  requireAnyPermission(["warehouse.slabs", "warehouse.outbound"]),
+  warehouseController.getSlabPlans
+);
+router.post("/slab-plans", requirePermission("warehouse.slabs"), warehouseController.createSlabPlan);
+router.put("/slab-plans/:id", requirePermission("warehouse.slabs"), warehouseController.updateSlabPlan);
+router.delete("/slab-plans/:id", requirePermission("warehouse.slabs"), warehouseController.deleteSlabPlan);
+
 router.get("/slabs", requirePermission("warehouse.slabs"), warehouseController.getSlabs);
 router.post("/slabs", requirePermission("warehouse.slabs"), warehouseController.createSlab);
 router.put("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.updateSlab);
@@ -29,7 +38,7 @@ router.get("/slabs/preview", requirePermission("warehouse.outbound"), warehouseC
 
 router.get(
   "/item-master",
-  requireAnyPermission(["warehouse.item_master", "warehouse.in"]),
+  requireAnyPermission(["warehouse.item_master", "warehouse.in", "warehouse.slabs"]),
   warehouseController.getItemMaster
 );
 router.post(
@@ -82,6 +91,23 @@ router.get(
 router.post("/print-templates", requirePermission("warehouse.settings"), warehouseController.createPrintTemplate);
 router.put("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.updatePrintTemplate);
 router.patch("/print-templates/:key/default", requirePermission("warehouse.settings"), warehouseController.setDefaultPrintTemplate);
+router.patch("/print-templates/:key/auto-prompt", requirePermission("warehouse.settings"), warehouseController.setPrintTemplateAutoPrompt);
 router.delete("/print-templates/:key", requirePermission("warehouse.settings"), warehouseController.deletePrintTemplate);
+
+router.get(
+  "/units",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.item_master", "warehouse.inventory"]),
+  warehouseController.getUnits
+);
+router.post(
+  "/units",
+  requireAnyPermission(["warehouse.settings", "warehouse.in", "warehouse.item_master"]),
+  warehouseController.createUnit
+);
+router.delete(
+  "/units/:id",
+  requireAnyPermission(["warehouse.settings", "warehouse.item_master"]),
+  warehouseController.deleteUnit
+);
 
 module.exports = router;

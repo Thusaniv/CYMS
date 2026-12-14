@@ -23,6 +23,10 @@ import {
   Clock,
   AlertTriangle,
   Package,
+  Users,
+  Truck,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 const pathLabels = {
@@ -43,7 +47,11 @@ export default function WarehouseReports() {
     pendingDues: [],
     agingItems: [],
     itemSummary: [],
+    customerSummary: [],
+    lorrySummary: [],
   });
+  const [expandedCustomer, setExpandedCustomer] = useState(null);
+  const [expandedLorry, setExpandedLorry] = useState(null);
   const [tab, setTab] = useState("outbound");
   const [preset, setPreset] = useState("all");
   const [search, setSearch] = useState("");
@@ -119,7 +127,7 @@ export default function WarehouseReports() {
   const matchesSearch = (obj) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
-    return Object.values(obj).some((v) => v && String(v).toLowerCase().includes(q));
+    return JSON.stringify(obj).toLowerCase().includes(q);
   };
 
   const outboundLogs = (report.outboundLogs || []).filter(matchesSearch);
@@ -127,6 +135,8 @@ export default function WarehouseReports() {
   const pendingDues = (report.pendingDues || []).filter(matchesSearch);
   const agingItems = (report.agingItems || []).filter(matchesSearch);
   const itemSummary = (report.itemSummary || []).filter(matchesSearch);
+  const customerSummary = (report.customerSummary || []).filter(matchesSearch);
+  const lorrySummary = (report.lorrySummary || []).filter(matchesSearch);
 
   const outboundChargeTotal = outboundLogs.reduce((s, o) => s + Number(o.total_storage_charge || 0), 0);
   const pendingDuesTotal = pendingDues.reduce((s, o) => s + Number(o.total_storage_charge || 0), 0);
@@ -184,6 +194,42 @@ export default function WarehouseReports() {
       "Pending Dues"
     );
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemSummary), "Item Summary");
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        customerSummary.map((c) => ({
+          Customer: c.customer_name,
+          Phone: c.customer_phone,
+          Batches: c.total_batches,
+          StockCameIN: c.total_in,
+          StockGoneOUT: c.total_out,
+          StillRemaining: c.total_remaining,
+          TotalCharge: c.total_charges,
+          Paid: c.paid_charges,
+          PendingDue: c.pending_charges,
+          LastIN: c.last_in_date ? String(c.last_in_date).slice(0, 10) : "-",
+          LastOUT: c.last_out_date ? String(c.last_out_date).slice(0, 10) : "-",
+        }))
+      ),
+      "Customer History"
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        lorrySummary.map((l) => ({
+          LorryNo: l.lorry_no,
+          TotalTrips: l.total_trips,
+          InTrips: l.in_trips,
+          OutTrips: l.out_trips,
+          TotalInQty: l.total_in_qty,
+          TotalOutQty: l.total_out_qty,
+          Drivers: l.drivers.join(", "),
+          Customers: l.customers.join(", "),
+          LastActivity: l.last_activity_date ? String(l.last_activity_date).slice(0, 10) : "-",
+        }))
+      ),
+      "Lorry Report"
+    );
     XLSX.writeFile(wb, `Warehouse_Report_${toYMD(new Date())}.xlsx`);
   };
 
@@ -262,6 +308,38 @@ export default function WarehouseReports() {
           `${a.remaining_quantity} ${a.unit}`,
           `${a.days_in_cooling} days`,
           a.slabBucket,
+        ]),
+      });
+    } else if (tab === "customers") {
+      printWarehouseReport({
+        title: "Customer-Wise Full Stock History",
+        filters,
+        summaryCards,
+        columns: ["Customer", "Phone", "Batches", "Came IN", "Gone OUT", "Still Remaining", "Pending Due"],
+        rows: customerSummary.map((c) => [
+          c.customer_name,
+          c.customer_phone,
+          c.total_batches,
+          c.total_in.toFixed(2),
+          c.total_out.toFixed(2),
+          c.total_remaining.toFixed(2),
+          `Rs. ${Number(c.pending_charges || 0).toFixed(2)}`,
+        ]),
+      });
+    } else if (tab === "lorries") {
+      printWarehouseReport({
+        title: "Lorry-Wise Movement Report",
+        filters,
+        summaryCards,
+        columns: ["Lorry No", "Trips", "IN Trips (Qty)", "OUT Trips (Qty)", "Drivers", "Customers", "Last Activity"],
+        rows: lorrySummary.map((l) => [
+          l.lorry_no,
+          l.total_trips,
+          `${l.in_trips} (${l.total_in_qty.toFixed(2)})`,
+          `${l.out_trips} (${l.total_out_qty.toFixed(2)})`,
+          l.drivers.join(", ") || "—",
+          l.customers.join(", ") || "—",
+          l.last_activity_date ? String(l.last_activity_date).slice(0, 10) : "—",
         ]),
       });
     } else {
@@ -422,6 +500,8 @@ export default function WarehouseReports() {
             { id: "dues", label: `Pending Dues (${pendingDues.length})`, icon: AlertTriangle },
             { id: "aging", label: `Aging & Overdue (${agingItems.length})`, icon: Clock },
             { id: "items", label: `Item Summary (${itemSummary.length})`, icon: Package },
+            { id: "customers", label: `Customer History (${customerSummary.length})`, icon: Users },
+            { id: "lorries", label: `Lorry Report (${lorrySummary.length})`, icon: Truck },
           ].map((t) => (
             <Button
               key={t.id}
@@ -498,6 +578,8 @@ export default function WarehouseReports() {
                                 person_id_no: o.person_id_no,
                                 slab_days: o.slab_days || o.days_stored,
                                 slab_amount: o.slab_amount || o.total_storage_charge,
+                                payment_method: o.payment_method,
+                                payment_status: o.payment_status,
                                 status: o.pass_status || "active",
                               })
                             }
@@ -773,6 +855,221 @@ export default function WarehouseReports() {
                 </tbody>
               </table>
             </div>
+        )}
+
+        {/* TAB 6: CUSTOMER-WISE FULL STOCK HISTORY */}
+        {tab === "customers" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                <tr>
+                  <th className="py-3 px-4 w-8" />
+                  <th className="py-3 px-4">Customer / Owner</th>
+                  <th className="py-3 px-4 text-center">Batches</th>
+                  <th className="py-3 px-4 text-right">Stock Came IN</th>
+                  <th className="py-3 px-4 text-right">Gone OUT</th>
+                  <th className="py-3 px-4 text-right">Still Remaining</th>
+                  <th className="py-3 px-4">Last IN / OUT</th>
+                  <th className="py-3 px-4 text-right">Charges / Due</th>
+                </tr>
+              </thead>
+              <tbody className="[&_td]:border [&_td]:border-slate-200">
+                {customerSummary.map((c) => {
+                  const isOpen = expandedCustomer === c.customer_key;
+                  return (
+                    <>
+                      <tr
+                        key={c.customer_key}
+                        onClick={() => setExpandedCustomer(isOpen ? null : c.customer_key)}
+                        className="cursor-pointer even:bg-slate-50/60 hover:bg-cyan-50/50 transition-colors"
+                      >
+                        <td className="py-3 px-3 text-center text-slate-500">
+                          {isOpen ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900">{c.customer_name}</div>
+                          <div className="text-xs text-muted-foreground">{c.customer_phone}</div>
+                        </td>
+                        <td className="py-3 px-4 text-center font-medium">{c.total_batches}</td>
+                        <td className="py-3 px-4 text-right font-medium text-slate-800">{c.total_in.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-right font-medium text-emerald-700">{c.total_out.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-right font-bold text-amber-700">{c.total_remaining.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">
+                          <div>IN: {c.last_in_date ? String(c.last_in_date).slice(0, 10) : "—"}</div>
+                          <div>OUT: {c.last_out_date ? String(c.last_out_date).slice(0, 10) : "—"}</div>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="font-semibold">Rs. {c.total_charges.toFixed(2)}</div>
+                          {c.pending_charges > 0 && (
+                            <div className="text-xs font-semibold text-rose-600">Due: Rs. {c.pending_charges.toFixed(2)}</div>
+                          )}
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr key={`${c.customer_key}-detail`} className="bg-slate-50/90">
+                          <td colSpan={8} className="p-4">
+                            <div className="space-y-3">
+                              <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                Full Batch &amp; Movement History — {c.customer_name}
+                              </div>
+                              {c.batches.map((b) => (
+                                <div key={b.id} className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-bold text-slate-900">{b.item_name}</span>
+                                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px]">{b.batch_code}</span>
+                                      <span className="text-slate-500">IN: {String(b.in_date).slice(0, 10)}</span>
+                                      {b.lorry_no && <span className="text-slate-600">• Lorry: <strong>{b.lorry_no}</strong></span>}
+                                      {b.storage_location && <span className="text-slate-500">• Room: {b.storage_location}</span>}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                      <span>Came IN: <strong>{b.qty_in} {b.unit}</strong></span>
+                                      <span className="text-emerald-700">Gone OUT: <strong>{b.qty_out} {b.unit}</strong></span>
+                                      <span className="text-amber-700">Need to Go: <strong>{b.qty_remaining} {b.unit}</strong></span>
+                                      <Badge variant="outline" className="text-[10px]">{b.status}</Badge>
+                                    </div>
+                                  </div>
+                                  {b.out_history.length > 0 ? (
+                                    <div className="border-t border-slate-100 pt-2 pl-3 space-y-1">
+                                      {b.out_history.map((o) => (
+                                        <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                                          <div>
+                                            <span className="font-semibold text-emerald-700">OUT</span> on {String(o.out_date).slice(0, 10)} •{" "}
+                                            <strong>{o.quantity_taken} {b.unit}</strong> ({pathLabels[o.outbound_path] || o.outbound_path})
+                                          </div>
+                                          <div>
+                                            {o.lorry_no && <span>Lorry: <strong>{o.lorry_no}</strong> • </span>}
+                                            {o.person_name && <span>Person: {o.person_name} • </span>}
+                                            {o.pass_no && <span>Pass: {o.pass_no}</span>}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <div className="text-[11px] text-slate-400 pl-3">No outbound dispatches yet — full stock still in cooling store.</div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
+                {customerSummary.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                      No customer stock history found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 7: LORRY-WISE REPORT */}
+        {tab === "lorries" && (
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-slate-800 text-white text-xs uppercase tracking-wider sticky top-0 z-10 [&_th]:border [&_th]:border-slate-700">
+                <tr>
+                  <th className="py-3 px-4 w-8" />
+                  <th className="py-3 px-4">Lorry / Vehicle No</th>
+                  <th className="py-3 px-4 text-center">Total Trips</th>
+                  <th className="py-3 px-4 text-right">IN Trips (Qty)</th>
+                  <th className="py-3 px-4 text-right">OUT Trips (Qty)</th>
+                  <th className="py-3 px-4">Drivers / Persons</th>
+                  <th className="py-3 px-4">Customers</th>
+                  <th className="py-3 px-4">Last Activity</th>
+                </tr>
+              </thead>
+              <tbody className="[&_td]:border [&_td]:border-slate-200">
+                {lorrySummary.map((l) => {
+                  const isOpen = expandedLorry === l.lorry_no;
+                  return (
+                    <>
+                      <tr
+                        key={l.lorry_no}
+                        onClick={() => setExpandedLorry(isOpen ? null : l.lorry_no)}
+                        className="cursor-pointer even:bg-slate-50/60 hover:bg-cyan-50/50 transition-colors"
+                      >
+                        <td className="py-3 px-3 text-center text-slate-500">
+                          {isOpen ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
+                        </td>
+                        <td className="py-3 px-4 font-bold text-slate-900">{l.lorry_no}</td>
+                        <td className="py-3 px-4 text-center font-medium">{l.total_trips}</td>
+                        <td className="py-3 px-4 text-right text-cyan-700 font-medium">
+                          {l.in_trips} ({l.total_in_qty.toFixed(2)})
+                        </td>
+                        <td className="py-3 px-4 text-right text-emerald-700 font-medium">
+                          {l.out_trips} ({l.total_out_qty.toFixed(2)})
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-700">{l.drivers.join(", ") || "—"}</td>
+                        <td className="py-3 px-4 text-xs text-slate-700">{l.customers.join(", ") || "—"}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">
+                          {l.last_activity_date ? String(l.last_activity_date).slice(0, 10) : "—"}
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr key={`${l.lorry_no}-detail`} className="bg-slate-50/90">
+                          <td colSpan={8} className="p-4">
+                            <div className="space-y-2">
+                              <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                All Trips for {l.lorry_no}
+                              </div>
+                              <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                                <table className="w-full text-xs text-left">
+                                  <thead className="bg-slate-100 text-slate-700">
+                                    <tr>
+                                      <th className="py-2 px-3">Date</th>
+                                      <th className="py-2 px-3">Type</th>
+                                      <th className="py-2 px-3">Item / Batch</th>
+                                      <th className="py-2 px-3">Customer</th>
+                                      <th className="py-2 px-3">Driver / Person</th>
+                                      <th className="py-2 px-3">Pass No</th>
+                                      <th className="py-2 px-3 text-right">Quantity</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {l.movements.map((m, idx) => (
+                                      <tr key={idx}>
+                                        <td className="py-2 px-3">{String(m.date).slice(0, 10)}</td>
+                                        <td className="py-2 px-3">
+                                          <Badge variant={m.direction === "IN" ? "secondary" : "default"} className="text-[10px]">
+                                            {m.direction}
+                                          </Badge>
+                                        </td>
+                                        <td className="py-2 px-3 font-medium">
+                                          {m.item_name} <span className="text-slate-400">({m.batch_code})</span>
+                                        </td>
+                                        <td className="py-2 px-3">{m.customer_name}</td>
+                                        <td className="py-2 px-3">{m.driver_name}</td>
+                                        <td className="py-2 px-3">{m.pass_no}</td>
+                                        <td className="py-2 px-3 text-right font-semibold">{m.quantity} {m.unit}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
+                {lorrySummary.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                      No lorry movements recorded yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
         </div>
       </div>

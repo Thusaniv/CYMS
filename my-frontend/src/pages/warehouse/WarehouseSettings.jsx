@@ -5,6 +5,7 @@ import api from "../../api/axios";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../hooks/use-toast";
 import {
   Save,
@@ -19,6 +20,7 @@ import {
   Star,
   Pencil,
   X,
+  Scale,
 } from "lucide-react";
 
 const DOC_TYPE_OPTIONS = [
@@ -83,16 +85,23 @@ export default function WarehouseSettings() {
   const [seriesList, setSeriesList] = useState([]);
   const [savingKey, setSavingKey] = useState(null);
 
+  // Units
+  const [units, setUnits] = useState([]);
+  const [newUnitLabel, setNewUnitLabel] = useState("");
+  const [savingUnit, setSavingUnit] = useState(false);
+
   const loadAll = async () => {
     try {
-      const [compRes, tplRes, nsRes] = await Promise.all([
+      const [compRes, tplRes, nsRes, unitRes] = await Promise.all([
         api.get("/warehouse/company-settings"),
         api.get("/warehouse/print-templates"),
         api.get("/warehouse/number-series"),
+        api.get("/warehouse/units"),
       ]);
       setCompany(compRes.data || {});
       setTemplates((tplRes.data || []).filter((t) => t.template_key !== "report_header"));
       setSeriesList(nsRes.data || []);
+      setUnits(unitRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -208,6 +217,36 @@ export default function WarehouseSettings() {
     }
   };
 
+  const handleCreateUnit = async (e) => {
+    e.preventDefault();
+    if (!newUnitLabel.trim()) {
+      toast({ title: "Required", description: "Please enter a unit name", variant: "destructive" });
+      return;
+    }
+    setSavingUnit(true);
+    try {
+      await api.post("/warehouse/units", { label: newUnitLabel.trim() });
+      setNewUnitLabel("");
+      toast({ title: "Added", description: "Unit added successfully" });
+      loadAll();
+    } catch (err) {
+      toast({ title: "Error", description: err.response?.data?.message || "Failed to add unit", variant: "destructive" });
+    } finally {
+      setSavingUnit(false);
+    }
+  };
+
+  const handleDeleteUnit = async (unit) => {
+    if (!window.confirm(`Delete unit "${unit.label}"?`)) return;
+    try {
+      await api.delete(`/warehouse/units/${unit.id}`);
+      toast({ title: "Deleted", description: `${unit.label} removed` });
+      loadAll();
+    } catch {
+      toast({ title: "Error", description: "Failed to delete unit", variant: "destructive" });
+    }
+  };
+
   return (
     <WarehouseLayout>
       <div className="mx-auto max-w-7xl space-y-4">
@@ -231,6 +270,7 @@ export default function WarehouseSettings() {
                 { id: "company", label: "Company Details", icon: Building2 },
                 { id: "print", label: "Visual Print Formats", icon: LayoutTemplate },
                 { id: "series", label: "Number Series", icon: Hash },
+                { id: "units", label: "Units", icon: Scale },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -513,6 +553,40 @@ export default function WarehouseSettings() {
                           {elCount} visual elements
                         </span>
                       </div>
+
+                      <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 cursor-pointer">
+                        <span className="font-medium">Auto-ask to print on save</span>
+                        <input
+                          type="checkbox"
+                          checked={t.auto_prompt_print !== false}
+                          onChange={async (e) => {
+                            const next = e.target.checked;
+                            setTemplates((prev) =>
+                              prev.map((item) =>
+                                item.template_key === t.template_key
+                                  ? { ...item, auto_prompt_print: next }
+                                  : item
+                              )
+                            );
+                            try {
+                              await api.patch(`/warehouse/print-templates/${t.template_key}/auto-prompt`, {
+                                auto_prompt_print: next,
+                              });
+                              toast({
+                                title: "Saved",
+                                description: `${t.title}: auto-print prompt ${next ? "enabled" : "disabled"}`,
+                              });
+                            } catch {
+                              toast({
+                                title: "Error",
+                                description: "Failed to update setting",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                          className="h-3.5 w-3.5 rounded border-slate-300"
+                        />
+                      </label>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
@@ -670,6 +744,54 @@ export default function WarehouseSettings() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* TAB 4: UNITS */}
+        {activeTab === "units" && (
+          <div className="incoming-list rounded-xl border border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Units of Measurement</h2>
+                <p className="text-xs text-slate-500">
+                  Manage units (e.g. Boxes, Kg, Cartons, Tons, Trays) used in Item Master and Cooling Store IN.
+                </p>
+              </div>
+              <form onSubmit={handleCreateUnit} className="flex items-center gap-2">
+                <Input
+                  className="h-9 w-52"
+                  placeholder="e.g. Cartons, Tons, Pieces"
+                  value={newUnitLabel}
+                  onChange={(e) => setNewUnitLabel(e.target.value)}
+                />
+                <Button type="submit" disabled={savingUnit} className="h-9 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white">
+                  <Plus className="w-4 h-4" />
+                  {savingUnit ? "Adding..." : "Add Unit"}
+                </Button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              {units.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{u.label}</div>
+                    <div className="text-[11px] text-slate-500">{u.name}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteUnit(u)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    title={`Delete ${u.label}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

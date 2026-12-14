@@ -51,6 +51,8 @@ const TAG_GROUPS = {
   "Billing & Slab": [
     { tag: "{{days_stored}}", label: "Days Stored", sample: "18 days" },
     { tag: "{{total_charge}}", label: "Net Slab Total", sample: "Rs. 13,500.00" },
+    { tag: "{{payment_method}}", label: "Payment Method (Cash / Card)", sample: "Cash" },
+    { tag: "{{payment_status}}", label: "Payment Status (Paid / Pending)", sample: "Paid" },
   ],
 };
 
@@ -291,6 +293,8 @@ export default function VisualPrintDesigner() {
         person_id_no: "901234567V",
         slab_days: 18,
         slab_amount: 13500,
+        payment_method: "Cash",
+        payment_status: "paid",
         status: "active",
       },
       {

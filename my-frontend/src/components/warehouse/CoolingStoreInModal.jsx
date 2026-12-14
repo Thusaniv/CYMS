@@ -45,8 +45,17 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [itemMaster, setItemMaster] = useState([]);
+  const [units, setUnits] = useState([
+    { name: "boxes", label: "Boxes" },
+    { name: "kg", label: "Kg" },
+    { name: "pallets", label: "Pallets" },
+    { name: "bags", label: "Bags" },
+    { name: "crates", label: "Crates" },
+  ]);
   const [submitting, setSubmitting] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
+  const [autoPromptPrint, setAutoPromptPrint] = useState(true);
+  const [printPromptData, setPrintPromptData] = useState(null);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({
@@ -102,6 +111,22 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
       .get("/warehouse/item-master")
       .then((res) => setItemMaster(res.data))
       .catch(console.error);
+    api
+      .get("/warehouse/units")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) setUnits(res.data);
+      })
+      .catch(console.error);
+    api
+      .get("/warehouse/print-templates")
+      .then((res) => {
+        const list = res.data || [];
+        const tpl =
+          list.find((t) => (t.doc_type === "gate_pass_in" || t.template_key === "gate_pass_in") && Boolean(t.is_default)) ||
+          list.find((t) => t.doc_type === "gate_pass_in" || t.template_key === "gate_pass_in");
+        setAutoPromptPrint(tpl ? tpl.auto_prompt_print !== false : true);
+      })
+      .catch(() => {});
   }, []);
 
   const handleQuickCreateCustomer = async () => {
@@ -206,23 +231,24 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
       const selectedCust = customers.find(
         (c) => String(c.id) === String(submittedForm.customer_id),
       );
+      const printPayload = res.data.gatePass
+        ? {
+            pass_no: res.data.gatePass.pass_no,
+            pass_type: "in",
+            batch_code: res.data.batch_code,
+            item_name: submittedForm.item_name,
+            quantity_moved: submittedForm.quantity,
+            unit: submittedForm.unit,
+            customer_name: selectedCust?.name || null,
+            customer_phone: selectedCust?.phone || null,
+            lorry_no: submittedForm.lorry_no,
+            person_name: submittedForm.driver_name || "Driver / Customer",
+            status: "active",
+          }
+        : null;
       setCreatedResult({
         ...res.data,
-        printData: res.data.gatePass
-          ? {
-              pass_no: res.data.gatePass.pass_no,
-              pass_type: "in",
-              batch_code: res.data.batch_code,
-              item_name: submittedForm.item_name,
-              quantity_moved: submittedForm.quantity,
-              unit: submittedForm.unit,
-              customer_name: selectedCust?.name || null,
-              customer_phone: selectedCust?.phone || null,
-              lorry_no: submittedForm.lorry_no,
-              person_name: submittedForm.driver_name || "Driver / Customer",
-              status: "active",
-            }
-          : null,
+        printData: printPayload,
       });
       toast({
         title: "Stored in Cooling Warehouse",
@@ -239,6 +265,9 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
         notes: "",
       });
       setOpen(false);
+      if (autoPromptPrint && printPayload) {
+        setPrintPromptData(printPayload);
+      }
       onCreated?.();
     } catch (err) {
       toast({
@@ -553,11 +582,11 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                           })
                         }
                       >
-                        <option value="boxes">Boxes</option>
-                        <option value="kg">Kg</option>
-                        <option value="pallets">Pallets</option>
-                        <option value="bags">Bags</option>
-                        <option value="crates">Crates</option>
+                        {units.map((u) => (
+                          <option key={u.name} value={u.name}>
+                            {u.label}
+                          </option>
+                        ))}
                       </select>
                       <Input
                         className="h-8 text-xs bg-white"
@@ -635,11 +664,11 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                   >
-                    <option value="boxes">Boxes</option>
-                    <option value="kg">Kg</option>
-                    <option value="pallets">Pallets</option>
-                    <option value="bags">Bags</option>
-                    <option value="crates">Crates</option>
+                    {units.map((u) => (
+                      <option key={u.name} value={u.name}>
+                        {u.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -752,6 +781,33 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(printPromptData)} onOpenChange={(next) => !next && setPrintPromptData(null)}>
+        <DialogContent className="cooling-in-modal inventory-edit-modal">
+          <DialogHeader className="cooling-form-header">
+            <DialogTitle>Print Token / Gate Pass?</DialogTitle>
+            <DialogDescription>
+              Cooling Store IN saved ({printPromptData?.pass_no}). Would you like to print it now?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 px-6 pb-6">
+            <Button type="button" variant="outline" onClick={() => setPrintPromptData(null)}>
+              Not Now (Print Later)
+            </Button>
+            <Button
+              type="button"
+              className="gap-1.5"
+              onClick={() => {
+                const payload = printPromptData;
+                setPrintPromptData(null);
+                printGatePassSlip(payload);
+              }}
+            >
+              <Printer className="w-4 h-4" /> Print Now
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -89,6 +89,8 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
     "{{person_id_no}}": pass.person_id_no || "",
     "{{days_stored}}": String(pass.slab_days || 0),
     "{{total_charge}}": Number(pass.slab_amount || 0).toFixed(2),
+    "{{payment_method}}": pass.payment_method || "—",
+    "{{payment_status}}": pass.payment_status ? String(pass.payment_status).toUpperCase() : "—",
   };
 
   const replaceTokens = (str) => {

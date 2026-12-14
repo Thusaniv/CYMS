@@ -36,6 +36,13 @@ const emptyForm = {
 export default function ItemMaster() {
   const { toast } = useToast();
   const [items, setItems] = useState([]);
+  const [units, setUnits] = useState([
+    { name: "boxes", label: "Boxes" },
+    { name: "kg", label: "Kg" },
+    { name: "pallets", label: "Pallets" },
+    { name: "bags", label: "Bags" },
+    { name: "crates", label: "Crates" },
+  ]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [open, setOpen] = useState(false);
@@ -61,6 +68,12 @@ export default function ItemMaster() {
   }, []);
   useEffect(() => {
     load();
+    api
+      .get("/warehouse/units")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) setUnits(res.data);
+      })
+      .catch(console.error);
   }, [load]);
   const closeForm = () => {
     setOpen(false);
@@ -398,11 +411,9 @@ export default function ItemMaster() {
                     setForm({ ...form, default_unit: event.target.value })
                   }
                 >
-                  {["boxes", "kg", "pallets", "bags", "crates"].map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit === "kg"
-                        ? "Kg"
-                        : unit[0].toUpperCase() + unit.slice(1)}
+                  {units.map((u) => (
+                    <option key={u.name} value={u.name}>
+                      {u.label}
                     </option>
                   ))}
                 </select>
