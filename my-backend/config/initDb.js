@@ -370,6 +370,7 @@ async function initDb() {
       `);
     }
 
+
     // 13. Warehouse Rooms / Rack Locations
     await db.query(`
       CREATE TABLE IF NOT EXISTS warehouse_rooms (

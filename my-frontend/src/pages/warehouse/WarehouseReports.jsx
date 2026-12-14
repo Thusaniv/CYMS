@@ -357,12 +357,12 @@ export default function WarehouseReports() {
 
   return (
     <WarehouseLayout>
-      <div className="warehouse-reports mx-auto max-w-7xl flex flex-col gap-3">
+      <div className="warehouse-reports [&_.warehouse-report-action]:!border-slate-900 [&_.warehouse-report-action]:!bg-slate-900 [&_.warehouse-report-action]:!text-white [&_.report-tab-active]:!border-slate-900 [&_.report-tab-active]:!bg-slate-900 [&_.report-tab-active]:!text-white [&_.warehouse-report-filters_button[type=submit]]:!border-slate-900 [&_.warehouse-report-filters_button[type=submit]]:!bg-slate-900 [&_.warehouse-report-filters_button[type=submit]]:!text-white [&_.warehouse-report-action:hover]:!bg-[#26324a] [&_.report-tab-active:hover]:!bg-[#26324a] [&_.warehouse-report-filters_button[type=submit]:hover]:!bg-[#26324a] [&_.warehouse-report-tabs_button[aria-pressed=true]]:!border-violet-500 [&_.warehouse-report-tabs_button[aria-pressed=true]]:!bg-violet-50 [&_.warehouse-report-tabs_button[aria-pressed=true]]:!text-violet-700 [&_.warehouse-report-filters]:[padding:18px_20px] [&_.warehouse-report-filters]:[border-color:#e2e8f0] [&_.warehouse-report-filters]:[background:#fff] [&_.warehouse-report-filters_select]:[min-width:0] [&_.warehouse-report-filters_select]:[border-color:#cbd5e1] [&_.warehouse-report-filters_select]:[background-color:#fff] [&_.warehouse-report-filters_select]:[font-size:12px] [&_.warehouse-report-tabs]:[padding:14px_16px] [&_.warehouse-report-tabs]:[border:1px_solid_#e2e8f0] [&_.warehouse-report-tabs]:[border-radius:10px] [&_.warehouse-report-tabs]:[background:#fff] [&_.warehouse-report-tabs_button]:[border:1px_solid_#e2e8f0] [&_.warehouse-report-tabs_button]:[border-radius:9999px] [&_.warehouse-report-tabs_button]:[background:#fff] [&_.warehouse-report-tabs_button]:[color:#334155] [&_.warehouse-report-tabs_button]:[font-size:11px] [&_.warehouse-report-tabs_button:hover]:[border-color:#cbd5e1] [&_.warehouse-report-tabs_button:hover]:[background:#f8fafc] [&_.warehouse-report-tabs_button:hover]:[color:#0f172a] [&_.warehouse-report-tabs_button:focus-visible]:[outline:2px_solid_#8b5cf6] [&_.warehouse-report-tabs_button:focus-visible]:[outline-offset:2px] [&_table]:[min-width:800px] [&_table]:[font-size:12px] [&_table_thead]:[background:#1e293b] [&_table_thead]:[color:#f8fafc] [&_table_thead_th]:[padding:10px_12px] [&_table_thead_th]:[border-color:#e2e8f0] [&_table_thead_th]:[font-size:10px] [&_table_tbody_td]:[padding:10px_12px] [&_table_tbody_td]:[border-color:#e2e8f0] [&_table_tbody_tr:hover]:[background:#f8fafc] mx-auto max-w-7xl flex flex-col gap-3 [&_.warehouse-report-filters_select]:appearance-none [&_.warehouse-report-filters_select]:pr-7 [&_.warehouse-report-filters_select]:bg-no-repeat [&_.warehouse-report-filters_select]:[background-position:right_8px_center] [&_.warehouse-report-filters_select]:[background-image:url(data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2364758b%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E)]">
         {/* Compact Header */}
-        <div className="incoming-header">
-          <div className="incoming-header-row">
+        <div className="incoming-header !border-l-4 !border-l-violet-500 [padding:16px_20px] [border:1px_solid_#e2e8f0] [border-left:4px_solid_#8b5cf6] [border-radius:12px] [background:#fff] [box-shadow:0_1px_3px_rgb(15_23_42_/_6%)] [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:leading-[1.3] [&_h1]:text-slate-900 [&_p]:mt-[3px] [&_p]:text-xs [&_p]:text-slate-500 [&_.incoming-register-button]:h-[34px] [&_.incoming-register-button]:bg-slate-900 [&_.incoming-register-button]:px-3 [&_.incoming-register-button]:text-xs [&_.incoming-register-button]:text-white [&_.incoming-register-button]:shadow-[0_2px_4px_rgb(15_23_42_/_12%)] [&_.incoming-register-button:hover]:bg-[#26324a]">
+          <div className="incoming-header-row [display:flex] [flex-wrap:wrap] [align-items:center] [justify-content:space-between] [gap:14px]">
           <div>
-            <nav aria-label="Breadcrumb" className="incoming-breadcrumb"><Link to="/warehouse/dashboard" aria-label="Warehouse dashboard"><Home size={16} /></Link><ChevronRight size={14} /><span>Reports</span></nav>
+            <nav aria-label="Breadcrumb" className="incoming-breadcrumb [display:flex] [align-items:center] [gap:8px] [margin-bottom:7px] [font-size:11px] [font-weight:500] [color:#64748b] [&_a]:text-slate-400 [&_a:hover]:text-violet-600"><Link to="/warehouse/dashboard" aria-label="Warehouse dashboard"><Home size={16} /></Link><ChevronRight size={14} /><span>Reports</span></nav>
             <h1>Cooling Warehouse Reports</h1>
             <p>View operational, financial and customer reports.</p>
           </div>
@@ -538,7 +538,7 @@ export default function WarehouseReports() {
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
                   {outboundLogs.map((o) => (
-                    <tr key={o.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                    <tr key={o.id} className="even:bg-slate-50/60 hover:bg-violet-50/40 transition-colors">
                       <td className="py-3 px-4">{String(o.out_date).slice(0, 10)}</td>
                       <td className="py-3 px-4">
                         <div className="font-medium">{o.item_name}</div>
@@ -643,7 +643,7 @@ export default function WarehouseReports() {
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
                   {inboundItems.map((i) => (
-                    <tr key={i.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                    <tr key={i.id} className="even:bg-slate-50/60 hover:bg-violet-50/40 transition-colors">
                       <td className="py-3 px-4">{String(i.in_date).slice(0, 10)}</td>
                       <td className="py-3 px-4">
                         <div className="font-medium">{i.batch_code}</div>
@@ -660,7 +660,7 @@ export default function WarehouseReports() {
                         {i.remaining_quantity} / {i.quantity} {i.unit}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`warehouse-report-status ${i.status === "out" ? "warehouse-report-status-complete" : ""}`}>{i.status === "in_store" ? "In Cooling" : i.status === "partial_out" ? "Partial Out" : i.status === "out" ? "Completed Out" : i.status}</span>
+                        <span className={`warehouse-report-status inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-medium text-violet-700 ${i.status === "out" ? "warehouse-report-status-complete !border-slate-200 !bg-slate-50 !text-slate-600" : ""}`}>{i.status === "in_store" ? "In Cooling" : i.status === "partial_out" ? "Partial Out" : i.status === "out" ? "Completed Out" : i.status}</span>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <Button
@@ -718,7 +718,7 @@ export default function WarehouseReports() {
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
                   {pendingDues.map((p) => (
-                    <tr key={p.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                    <tr key={p.id} className="even:bg-slate-50/60 hover:bg-violet-50/40 transition-colors">
                       <td className="py-3 px-4">{String(p.out_date).slice(0, 10)}</td>
                       <td className="py-3 px-4">
                         <div className="font-semibold">{p.customer_name || "—"}</div>
@@ -779,7 +779,7 @@ export default function WarehouseReports() {
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
                   {agingItems.map((a) => (
-                    <tr key={a.id} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                    <tr key={a.id} className="even:bg-slate-50/60 hover:bg-violet-50/40 transition-colors">
                       <td className="py-3 px-4">{String(a.in_date).slice(0, 10)}</td>
                       <td className="py-3 px-4">
                         <div className="font-medium">{a.item_name}</div>
@@ -836,13 +836,13 @@ export default function WarehouseReports() {
                 </thead>
                 <tbody className="[&_td]:border [&_td]:border-slate-200">
                   {itemSummary.map((r, idx) => (
-                    <tr key={idx} className="even:bg-slate-50/60 hover:bg-cyan-50/40 transition-colors">
+                    <tr key={idx} className="even:bg-slate-50/60 hover:bg-violet-50/40 transition-colors">
                       <td className="py-3 px-4 font-semibold">{r.item_name}</td>
                       <td className="py-3 px-4">{r.unit}</td>
                       <td className="py-3 px-4">{r.batches}</td>
                       <td className="py-3 px-4 text-right">{r.total_in.toFixed(2)}</td>
                       <td className="py-3 px-4 text-right">{r.total_out.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-right font-bold text-cyan-700">{r.remaining.toFixed(2)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-violet-700">{r.remaining.toFixed(2)}</td>
                     </tr>
                   ))}
                   {itemSummary.length === 0 && (
@@ -881,7 +881,7 @@ export default function WarehouseReports() {
                       <tr
                         key={c.customer_key}
                         onClick={() => setExpandedCustomer(isOpen ? null : c.customer_key)}
-                        className="cursor-pointer even:bg-slate-50/60 hover:bg-cyan-50/50 transition-colors"
+                        className="cursor-pointer even:bg-slate-50/60 hover:bg-violet-50/50 transition-colors"
                       >
                         <td className="py-3 px-3 text-center text-slate-500">
                           {isOpen ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
@@ -993,14 +993,14 @@ export default function WarehouseReports() {
                       <tr
                         key={l.lorry_no}
                         onClick={() => setExpandedLorry(isOpen ? null : l.lorry_no)}
-                        className="cursor-pointer even:bg-slate-50/60 hover:bg-cyan-50/50 transition-colors"
+                        className="cursor-pointer even:bg-slate-50/60 hover:bg-violet-50/50 transition-colors"
                       >
                         <td className="py-3 px-3 text-center text-slate-500">
                           {isOpen ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
                         </td>
                         <td className="py-3 px-4 font-bold text-slate-900">{l.lorry_no}</td>
                         <td className="py-3 px-4 text-center font-medium">{l.total_trips}</td>
-                        <td className="py-3 px-4 text-right text-cyan-700 font-medium">
+                        <td className="py-3 px-4 text-right text-violet-700 font-medium">
                           {l.in_trips} ({l.total_in_qty.toFixed(2)})
                         </td>
                         <td className="py-3 px-4 text-right text-emerald-700 font-medium">

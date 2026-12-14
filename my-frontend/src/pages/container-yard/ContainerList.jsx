@@ -1,16 +1,16 @@
 import { useState, useEffect } from "react";
-import { MainLayout } from "../components/layouts/MainLayout";
-import { PageHeader } from "../components/ui/page-header";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Badge } from "../components/ui/badge";
+import { MainLayout } from "../../components/layouts/MainLayout";
+import { PageHeader } from "../../components/ui/page-header";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Badge } from "../../components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "../components/ui/select";
+} from "../../components/ui/select";
 import {
   Table,
   TableBody,
@@ -18,14 +18,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "../components/ui/table";
+} from "../../components/ui/table";
 import { List, Search, Filter, Eye, Edit, FileText, Download, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
-import { cn } from "../lib/utils";
-import { useToast } from "../hooks/use-toast";
-import api from "../api/axios";
-import ViewContainerModal from "../components/modals/ViewContainerModal";
-import EditContainerModal from "../components/modals/EditContainerModal";
+import { cn } from "../../lib/utils";
+import { useToast } from "../../hooks/use-toast";
+import api from "../../api/axios";
+import ViewContainerModal from "../../components/modals/ViewContainerModal";
+import EditContainerModal from "../../components/modals/EditContainerModal";
 import * as XLSX from 'xlsx';
 
 
@@ -187,7 +187,7 @@ const ContainerList = () => {
         transition={{ duration: 0.4 }}
         className="space-y-6"
       >
-        <div className="stat-card">
+        <div className="stat-card rounded-2xl border border-border/50 bg-card p-6 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 hover:border-border hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)]">
           <div className="flex flex-col gap-4 sm:flex-row">
             <div className="relative flex-1">
               <Search className="absolute w-4 h-4 -translate-y-1/2 left-3 top-1/2 text-muted-foreground" />
@@ -195,13 +195,13 @@ const ContainerList = () => {
                 placeholder="Search by container number or customer..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 input-focus"
+                className="pl-10 input-focus focus:border-primary focus:outline-none focus:shadow-[0_0_0_2px_hsl(var(--ring)/0.2)] focus:transition-all focus:duration-200"
               />
             </div>
 
             <div className="flex gap-3">
               <Select value={customerFilter} onValueChange={setCustomerFilter}>
-                <SelectTrigger className="w-[180px] input-focus">
+                <SelectTrigger className="w-[180px] input-focus focus:border-primary focus:outline-none focus:shadow-[0_0_0_2px_hsl(var(--ring)/0.2)] focus:transition-all focus:duration-200">
                   <Filter className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Customer" />
                 </SelectTrigger>
@@ -216,7 +216,7 @@ const ContainerList = () => {
               </Select>
 
               <Select value={locationFilter} onValueChange={setLocationFilter}>
-                <SelectTrigger className="w-[150px] input-focus">
+                <SelectTrigger className="w-[150px] input-focus focus:border-primary focus:outline-none focus:shadow-[0_0_0_2px_hsl(var(--ring)/0.2)] focus:transition-all focus:duration-200">
                   <SelectValue placeholder="Location" />
                 </SelectTrigger>
                 <SelectContent>
@@ -229,7 +229,7 @@ const ContainerList = () => {
           </div>
         </div>
 
-        <div className="p-0 overflow-hidden stat-card">
+        <div className="p-0 overflow-hidden stat-card rounded-2xl border border-border/50 bg-card p-6 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-all duration-200 hover:border-border hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)]">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -260,7 +260,7 @@ const ContainerList = () => {
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, delay: index * 0.03 }}
                     className={cn(
-                      "table-row-hover",
+                      "table-row-hover transition-colors duration-200 hover:bg-muted/50",
                       container.daysStayed > 14 && 
                       container.location === "in-yard" &&
                       "bg-destructive/5"

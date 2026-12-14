@@ -5,17 +5,18 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { hasPermission } from "./lib/permissions";
+import BrowserIdentity from "./components/BrowserIdentity";
 
-import Index from "./pages/Index";
-import ContainerIn from "./pages/ContainerIn";
-import ContainerOut from "./pages/ContainerOut";
-import Invoices from "./pages/Invoices";
-import Plugging from "./pages/Plugging";
-import Customers from "./pages/Customers";
-import Settings from "./pages/Settings";
+import Index from "./pages/container-yard/Index";
+import ContainerIn from "./pages/container-yard/ContainerIn";
+import ContainerOut from "./pages/container-yard/ContainerOut";
+import Invoices from "./pages/container-yard/Invoices";
+import Plugging from "./pages/container-yard/Plugging";
+import Customers from "./pages/container-yard/Customers";
+import Settings from "./pages/container-yard/Settings";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
-import Reports from "./pages/Report";
+import Reports from "./pages/container-yard/Report";
 import SystemLauncher from "./pages/SystemLauncher";
 import SuperadminSettings from "./pages/SuperadminSettings";
 import WarehouseDashboard from "./pages/warehouse/WarehouseDashboard";
@@ -65,10 +66,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
         <Sonner />
 
         <BrowserRouter>
+          <BrowserIdentity />
+          <Toaster />
           <Routes>
 
             <Route path="/" element={<Auth />} />
