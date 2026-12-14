@@ -179,7 +179,7 @@ export default function SlabPricing() {
           </div>
           <Button
             type="button"
-            className="incoming-register-button gap-2"
+            className="incoming-register-button gap-2 !bg-slate-900 !text-white hover:!bg-slate-800"
             onClick={() => {
               setEditingId(null);
               setForm(emptyForm());
@@ -226,7 +226,7 @@ export default function SlabPricing() {
 
         {loading ? (
           <div className="py-12 text-center text-sm text-slate-500">Loading slab plans...</div>
-        ) : filtered.length === 0 ? (
+        ) : error ? null : filtered.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">
             No slab plans found. Click &ldquo;Add Slab Plan&rdquo; to create one.
           </div>
@@ -237,14 +237,14 @@ export default function SlabPricing() {
                 key={plan.id}
                 className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition"
               >
-                <div className="h-1.5 w-full bg-gradient-to-r from-cyan-500 to-teal-500" />
+                <div className="h-1.5 w-full bg-gradient-to-r from-violet-600 to-purple-400" />
                 <div className="p-5 space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1.5">
                       <h3 className="text-base font-bold text-slate-900">{plan.plan_name}</h3>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {plan.default_item_name ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-800">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
                             <Package size={12} />
                             Default: {plan.default_item_name}
                           </span>
@@ -285,7 +285,7 @@ export default function SlabPricing() {
                           });
                           setOpen(true);
                         }}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-cyan-50 hover:text-cyan-700"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-violet-50 hover:text-violet-700"
                       >
                         <Pencil size={14} />
                       </button>
@@ -483,7 +483,7 @@ export default function SlabPricing() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy} className="cooling-form-submit">
+                <Button type="submit" disabled={busy} className="cooling-form-submit !bg-slate-900 !text-white hover:!bg-slate-800">
                   {busy ? "Saving..." : editingId !== null ? "Save Slab Plan" : "Create Slab Plan"}
                 </Button>
               </div>

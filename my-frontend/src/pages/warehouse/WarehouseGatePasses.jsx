@@ -49,7 +49,7 @@ export default function WarehouseGatePasses() {
   return (
     <WarehouseLayout>
       <div className="space-y-6">
-        <div>
+        <div className="rounded-xl border border-slate-200 border-l-4 border-l-violet-500 bg-white px-5 py-4 shadow-sm">
           <h1 className="text-2xl font-bold tracking-tight">Gate Passes & Cooling Tokens</h1>
           <p className="text-sm text-muted-foreground">
             Verify lorries and people entering or exiting the cooling warehouse with goods.
