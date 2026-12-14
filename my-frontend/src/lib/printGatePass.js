@@ -5,6 +5,8 @@ const passToTemplateKey = {
   out_store: "gate_pass_out",
   out_invoice: "gate_pass_out",
   out_outside: "path3_receipt",
+  temp_invoice: "temp_invoice",
+  rent_receipt: "rent_receipt",
 };
 
 const defaultTitles = {
@@ -12,6 +14,8 @@ const defaultTitles = {
   out_store: "GATE PASS — PATH 1: DIRECT TO STORE",
   out_invoice: "GATE PASS — PATH 2: STORE INVOICE PICKUP",
   out_outside: "GATE PASS & STORAGE RECEIPT — PATH 3: OUTSIDE CUSTOMER",
+  temp_invoice: "TEMPORARY / PROFORMA TOKEN INVOICE",
+  rent_receipt: "STORAGE RENT / ADVANCE PAYMENT RECEIPT",
 };
 
 const PAPER_DIMS = {
@@ -89,6 +93,10 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
     "{{person_id_no}}": pass.person_id_no || "",
     "{{days_stored}}": String(pass.slab_days || 0),
     "{{total_charge}}": Number(pass.slab_amount || 0).toFixed(2),
+    "{{gross_charge}}": Number(pass.gross_charge ?? pass.slab_amount ?? 0).toFixed(2),
+    "{{advance_paid}}": Number(pass.advance_paid || 0).toFixed(2),
+    "{{expected_out_date}}": pass.expected_out_date ? String(pass.expected_out_date).slice(0, 10) : "—",
+    "{{slab_plan}}": pass.slab_plan || "—",
     "{{payment_method}}": pass.payment_method || "—",
     "{{payment_status}}": pass.payment_status ? String(pass.payment_status).toUpperCase() : "—",
   };
@@ -257,154 +265,53 @@ export async function printGatePassSlip(pass, overrideTemplate = null) {
 
 export async function printRentReceipt(payment) {
   if (!payment) return;
-  const win = window.open("", "_blank", "width=760,height=720");
-  if (!win) return;
-  win.document.write("<html><body style='font-family:Arial,sans-serif;padding:24px;'>Loading receipt...</body></html>");
-
-  let company = { company_name: "Cooling Warehouse Management" };
-  try {
-    const res = await api.get("/warehouse/company-settings");
-    if (res?.data) company = res.data;
-  } catch {
-    // fallback
-  }
-
-  const contactLine = [company.phone, company.email, company.tax_reg_no ? `Reg: ${company.tax_reg_no}` : ""]
-    .filter(Boolean)
-    .join(" • ");
-
-  win.document.open();
-  win.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>${payment.receipt_no} - Storage Rent Receipt</title>
-        <style>
-          body { font-family: Arial, sans-serif; margin: 0; padding: 24px; color: #0f172a; background: #fff; }
-          .card { max-width: 680px; margin: 0 auto; border: 2px solid #0f766e; border-radius: 10px; padding: 22px; }
-          .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 14px; margin-bottom: 16px; }
-          .logo { max-height: 54px; margin-bottom: 6px; object-fit: contain; }
-          .comp { margin: 0; font-size: 18px; font-weight: 800; color: #0f766e; }
-          .meta { margin: 3px 0 0; font-size: 11px; color: #475569; }
-          .badge { display: inline-block; margin-top: 10px; padding: 5px 14px; background: #0f766e; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; }
-          table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
-          td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
-          td.lbl { color: #64748b; width: 38%; }
-          td.val { font-weight: 600; color: #0f172a; }
-          .total-row td { border-top: 2px solid #0f766e; border-bottom: none; font-size: 16px; font-weight: 800; padding-top: 12px; }
-          .sigs { display: flex; justify-content: space-between; gap: 24px; margin-top: 46px; font-size: 11px; color: #475569; }
-          .sig { flex: 1; border-top: 1px solid #64748b; text-align: center; padding-top: 6px; }
-          @media print { body { padding: 0; } }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="header">
-            ${company.logo_data ? `<img class="logo" src="${company.logo_data}" alt="Logo" />` : ""}
-            <h1 class="comp">${company.company_name || "Cooling Warehouse Management"}</h1>
-            ${company.address ? `<p class="meta">${company.address}</p>` : ""}
-            ${contactLine ? `<p class="meta">${contactLine}</p>` : ""}
-            <div class="badge">STORAGE RENT / ADVANCE PAYMENT RECEIPT</div>
-          </div>
-          <table>
-            <tr><td class="lbl">Receipt No</td><td class="val">${payment.receipt_no || "—"}</td></tr>
-            <tr><td class="lbl">Payment Date</td><td class="val">${String(payment.payment_date || "").slice(0, 10)}</td></tr>
-            <tr><td class="lbl">Customer</td><td class="val">${payment.customer_name || "Outside Customer"}${payment.customer_phone ? ` (${payment.customer_phone})` : ""}</td></tr>
-            <tr><td class="lbl">Batch / Item</td><td class="val">${payment.item_name || "—"} (${payment.batch_code || "—"})</td></tr>
-            <tr><td class="lbl">Payment Method</td><td class="val">${payment.payment_method || "Cash"}</td></tr>
-            ${payment.notes ? `<tr><td class="lbl">Notes / Period</td><td class="val">${payment.notes}</td></tr>` : ""}
-            <tr class="total-row"><td class="lbl">Amount Paid</td><td class="val">Rs. ${Number(payment.amount || 0).toFixed(2)}</td></tr>
-          </table>
-          <div class="sigs">
-            <div class="sig">Cashier / Storekeeper</div>
-            <div class="sig">Customer Signature</div>
-          </div>
-        </div>
-        <script>window.onload = function() { window.print(); };</script>
-      </body>
-    </html>
-  `);
-  win.document.close();
+  return printGatePassSlip({
+    pass_no: payment.receipt_no,
+    pass_type: "rent_receipt",
+    batch_code: payment.batch_code,
+    item_name: payment.item_name,
+    quantity_moved: payment.quantity || "",
+    unit: payment.unit || "",
+    customer_name: payment.customer_name || "Outside Customer",
+    customer_phone: payment.customer_phone || "",
+    lorry_no: "—",
+    person_name: "Cashier",
+    slab_days: 0,
+    slab_amount: Number(payment.amount || 0),
+    gross_charge: Number(payment.amount || 0),
+    advance_paid: Number(payment.amount || 0),
+    payment_method: payment.payment_method || "Cash",
+    payment_status: "paid",
+    issued_at: payment.payment_date,
+    status: "used",
+  });
 }
 
 export async function printProformaInvoice({ item, preview, targetDate }) {
   if (!item || !preview) return;
-  const win = window.open("", "_blank", "width=760,height=780");
-  if (!win) return;
-  win.document.write("<html><body style='font-family:Arial,sans-serif;padding:24px;'>Loading temporary invoice...</body></html>");
-
-  let company = { company_name: "Cooling Warehouse Management" };
-  try {
-    const res = await api.get("/warehouse/company-settings");
-    if (res?.data) company = res.data;
-  } catch {
-    // fallback
-  }
-
-  const contactLine = [company.phone, company.email, company.tax_reg_no ? `Reg: ${company.tax_reg_no}` : ""]
-    .filter(Boolean)
-    .join(" • ");
-
   const gross = Number(preview.totalCharge || 0);
   const adv = Math.min(gross, Number(item.available_advance || 0));
   const net = Math.max(0, gross - adv);
-
-  win.document.open();
-  win.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>${item.token_no || item.batch_code} - Temporary Token Invoice</title>
-        <style>
-          body { font-family: Arial, sans-serif; margin: 0; padding: 24px; color: #0f172a; background: #fff; }
-          .card { max-width: 700px; margin: 0 auto; border: 2px solid #b45309; border-radius: 10px; padding: 22px; }
-          .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 14px; margin-bottom: 16px; }
-          .logo { max-height: 54px; margin-bottom: 6px; object-fit: contain; }
-          .comp { margin: 0; font-size: 18px; font-weight: 800; color: #b45309; }
-          .meta { margin: 3px 0 0; font-size: 11px; color: #475569; }
-          .badge { display: inline-block; margin-top: 10px; padding: 5px 14px; background: #b45309; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 700; }
-          .note { margin-top: 6px; font-size: 11px; color: #92400e; font-weight: 600; }
-          table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
-          td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
-          td.lbl { color: #64748b; width: 42%; }
-          td.val { font-weight: 600; color: #0f172a; }
-          .total-row td { border-top: 2px solid #b45309; border-bottom: none; font-size: 16px; font-weight: 800; padding-top: 12px; }
-          .sigs { display: flex; justify-content: space-between; gap: 24px; margin-top: 44px; font-size: 11px; color: #475569; }
-          .sig { flex: 1; border-top: 1px solid #64748b; text-align: center; padding-top: 6px; }
-          @media print { body { padding: 0; } }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="header">
-            ${company.logo_data ? `<img class="logo" src="${company.logo_data}" alt="Logo" />` : ""}
-            <h1 class="comp">${company.company_name || "Cooling Warehouse Management"}</h1>
-            ${company.address ? `<p class="meta">${company.address}</p>` : ""}
-            ${contactLine ? `<p class="meta">${contactLine}</p>` : ""}
-            <div class="badge">TEMPORARY / PROFORMA TOKEN INVOICE</div>
-            <div class="note">Estimated Storage Charge Based on Expected Out Date</div>
-          </div>
-          <table>
-            <tr><td class="lbl">Token / Batch No</td><td class="val">${item.token_no ? `${item.token_no} / ` : ""}${item.batch_code}</td></tr>
-            <tr><td class="lbl">Customer</td><td class="val">${item.customer_name || "Outside Customer"}${item.customer_phone ? ` (${item.customer_phone})` : ""}</td></tr>
-            <tr><td class="lbl">Item &amp; Remaining Qty</td><td class="val">${item.item_name} — ${item.remaining_quantity} ${item.unit}</td></tr>
-            <tr><td class="lbl">Room / Rack</td><td class="val">${item.storage_location || "—"} (${item.storage_temp || "—"})</td></tr>
-            <tr><td class="lbl">IN Date</td><td class="val">${String(item.in_date || "").slice(0, 10)}</td></tr>
-            <tr><td class="lbl">Expected Out Date</td><td class="val">${String(targetDate || item.expected_out_date || "").slice(0, 10)}</td></tr>
-            <tr><td class="lbl">Estimated Storage Days</td><td class="val">${preview.daysStored} days</td></tr>
-            <tr><td class="lbl">Slab Plan &amp; Rate</td><td class="val">${preview.planName} (${preview.slabDescription}) @ Rs. ${preview.ratePerUnit ?? preview.ratePerDay}/${item.unit}</td></tr>
-            <tr><td class="lbl">Estimated Gross Charge</td><td class="val">Rs. ${gross.toFixed(2)}</td></tr>
-            <tr><td class="lbl">Less: Advance Paid</td><td class="val">- Rs. ${adv.toFixed(2)}</td></tr>
-            <tr class="total-row"><td class="lbl">Estimated Balance Payable</td><td class="val">Rs. ${net.toFixed(2)}</td></tr>
-          </table>
-          <div class="sigs">
-            <div class="sig">Prepared By</div>
-            <div class="sig">Customer Acknowledgement</div>
-          </div>
-        </div>
-        <script>window.onload = function() { window.print(); };</script>
-      </body>
-    </html>
-  `);
-  win.document.close();
+  return printGatePassSlip({
+    pass_no: item.token_no || item.batch_code,
+    pass_type: "temp_invoice",
+    batch_code: item.batch_code,
+    item_name: item.item_name,
+    quantity_moved: item.remaining_quantity,
+    unit: item.unit,
+    customer_name: item.customer_name || "Outside Customer",
+    customer_phone: item.customer_phone || "",
+    lorry_no: item.lorry_no || "—",
+    person_name: item.driver_name || "Customer",
+    slab_days: preview.daysStored,
+    slab_amount: net,
+    gross_charge: gross,
+    advance_paid: adv,
+    expected_out_date: targetDate || item.expected_out_date,
+    slab_plan: `${preview.planName} (${preview.slabDescription}) @ Rs. ${preview.ratePerUnit ?? preview.ratePerDay}/${item.unit}`,
+    payment_method: "Estimate",
+    payment_status: "PROFORMA",
+    issued_at: item.in_date,
+    status: "active",
+  });
 }

@@ -21,7 +21,7 @@ import {
   X,
   Printer,
 } from "lucide-react";
-import { printGatePassSlip } from "../../lib/printGatePass";
+import { printGatePassSlip, printProformaInvoice } from "../../lib/printGatePass";
 
 const emptyForm = () => ({
   owner_type: "internal",
@@ -246,6 +246,23 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
       const selectedCust = customers.find(
         (c) => String(c.id) === String(submittedForm.customer_id),
       );
+      const proformaItem =
+        submittedForm.owner_type === "outside" && submittedForm.expected_out_date
+          ? {
+              batch_code: res.data.batch_code,
+              token_no: res.data.token_no || res.data.gatePass?.pass_no,
+              item_name: submittedForm.item_name,
+              remaining_quantity: submittedForm.quantity,
+              unit: submittedForm.unit,
+              storage_location: submittedForm.storage_location,
+              storage_temp: submittedForm.storage_temp,
+              in_date: submittedForm.in_date,
+              expected_out_date: submittedForm.expected_out_date,
+              customer_name: selectedCust?.name || "Outside Customer",
+              customer_phone: selectedCust?.phone || null,
+              available_advance: 0,
+            }
+          : null;
       const printPayload = res.data.gatePass
         ? {
             pass_no: res.data.gatePass.pass_no,
@@ -259,11 +276,13 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
             lorry_no: submittedForm.lorry_no,
             person_name: submittedForm.driver_name || "Driver / Customer",
             status: "active",
+            proformaItem,
           }
         : null;
       setCreatedResult({
         ...res.data,
         printData: printPayload,
+        proformaItem,
       });
       toast({
         title: "Stored in Cooling Warehouse",
@@ -839,10 +858,32 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
               Cooling Store IN saved ({printPromptData?.pass_no}). Would you like to print it now?
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2 px-6 pb-6">
+          <div className="flex flex-wrap justify-end gap-2 px-6 pb-6">
             <Button type="button" variant="outline" onClick={() => setPrintPromptData(null)}>
               Not Now (Print Later)
             </Button>
+            {printPromptData?.proformaItem && (
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-1.5"
+                onClick={async () => {
+                  const pItem = printPromptData.proformaItem;
+                  setPrintPromptData(null);
+                  const res = await api.get("/warehouse/slabs/preview", {
+                    params: {
+                      inDate: String(pItem.in_date).slice(0, 10),
+                      outDate: String(pItem.expected_out_date).slice(0, 10),
+                      quantity: Number(pItem.remaining_quantity || 0),
+                      item_name: pItem.item_name,
+                    },
+                  });
+                  printProformaInvoice({ item: pItem, preview: res.data, targetDate: pItem.expected_out_date });
+                }}
+              >
+                <Printer className="w-4 h-4" /> Print Temp Invoice
+              </Button>
+            )}
             <Button
               type="button"
               className="gap-1.5"
@@ -852,7 +893,7 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
                 printGatePassSlip(payload);
               }}
             >
-              <Printer className="w-4 h-4" /> Print Now
+              <Printer className="w-4 h-4" /> Print Token
             </Button>
           </div>
         </DialogContent>
@@ -878,16 +919,39 @@ export default function CoolingStoreInModal({ onCreated, editingItem = null, onC
               </p>
             </div>
           </div>
-          {createdResult.printData && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => printGatePassSlip(createdResult.printData)}
-              className="gap-1.5 bg-white"
-            >
-              <Printer className="w-4 h-4" /> Print Token
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {createdResult.proformaItem && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  const pItem = createdResult.proformaItem;
+                  const res = await api.get("/warehouse/slabs/preview", {
+                    params: {
+                      inDate: String(pItem.in_date).slice(0, 10),
+                      outDate: String(pItem.expected_out_date).slice(0, 10),
+                      quantity: Number(pItem.remaining_quantity || 0),
+                      item_name: pItem.item_name,
+                    },
+                  });
+                  printProformaInvoice({ item: pItem, preview: res.data, targetDate: pItem.expected_out_date });
+                }}
+                className="gap-1.5 bg-white"
+              >
+                <Printer className="w-4 h-4" /> Print Temp Invoice
+              </Button>
+            )}
+            {createdResult.printData && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => printGatePassSlip(createdResult.printData)}
+                className="gap-1.5 bg-white"
+              >
+                <Printer className="w-4 h-4" /> Print Token
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

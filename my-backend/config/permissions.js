@@ -1,5 +1,5 @@
 const ALL_PERMISSIONS = [
-  // CYMS
+  
   { key: "cyms.dashboard", system: "cyms", label: "Dashboard" },
   { key: "cyms.container_in", system: "cyms", label: "Container IN" },
   { key: "cyms.container_out", system: "cyms", label: "Container OUT" },

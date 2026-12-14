@@ -36,7 +36,7 @@ router.put("/slabs/:id", requirePermission("warehouse.slabs"), warehouseControll
 router.delete("/slabs/:id", requirePermission("warehouse.slabs"), warehouseController.deleteSlab);
 router.get(
   "/slabs/preview",
-  requireAnyPermission(["warehouse.outbound", "warehouse.inventory"]),
+  requireAnyPermission(["warehouse.outbound", "warehouse.inventory", "warehouse.in"]),
   warehouseController.previewSlabCharge
 );
 

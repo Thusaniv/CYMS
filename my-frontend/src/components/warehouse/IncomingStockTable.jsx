@@ -17,7 +17,7 @@ import { Link } from "react-router-dom";
 import api from "../../api/axios";
 import { useAuth } from "../../hooks/useAuth";
 import { hasPermission } from "../../lib/permissions";
-import { printGatePassSlip } from "../../lib/printGatePass";
+import { printGatePassSlip, printProformaInvoice } from "../../lib/printGatePass";
 import {
   Dialog,
   DialogContent,
@@ -492,6 +492,33 @@ export default function IncomingStockTable({ refreshKey, action, onEdit }) {
                   ))}
                 </div>
               </div>
+              {selectedItem.owner_type === "outside" && selectedItem.expected_out_date && (
+                <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const target = String(selectedItem.expected_out_date).slice(0, 10);
+                      const res = await api.get("/warehouse/slabs/preview", {
+                        params: {
+                          inDate: String(selectedItem.in_date).slice(0, 10),
+                          outDate: target,
+                          quantity: Number(selectedItem.quantity || 0),
+                          item_name: selectedItem.item_name,
+                        },
+                      });
+                      printProformaInvoice({
+                        item: { ...selectedItem, remaining_quantity: selectedItem.quantity, token_no: selectedItem.pass_no },
+                        preview: res.data,
+                        targetDate: target,
+                      });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                  >
+                    <Printer size={15} />
+                    Print Temporary Token Invoice (to {String(selectedItem.expected_out_date).slice(0, 10)})
+                  </button>
+                </div>
+              )}
               {canManageGate && selectedItem.gate_status === "active" && (
                 <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
                   <button

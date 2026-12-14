@@ -335,6 +335,14 @@ async function initDb() {
       "UPDATE print_templates SET doc_type = template_key WHERE doc_type IS NULL"
     );
 
+    await db.query(`
+      INSERT IGNORE INTO print_templates
+        (template_key, doc_type, title, header_title, sub_header, paper_size, orientation, is_default, auto_prompt_print)
+      VALUES
+        ('temp_invoice', 'temp_invoice', 'Temporary / Proforma Token Invoice', 'TEMPORARY / PROFORMA TOKEN INVOICE', 'Estimated Storage Charge', 'A4', 'portrait', 1, 1),
+        ('rent_receipt', 'rent_receipt', 'Storage Rent / Advance Receipt', 'STORAGE RENT / ADVANCE PAYMENT RECEIPT', 'Advance / Interim Storage Rent', 'A4', 'portrait', 1, 1)
+    `);
+
     const [ptCount] = await db.query("SELECT COUNT(*) AS count FROM print_templates");
     if (ptCount[0].count === 0) {
       await db.query(`

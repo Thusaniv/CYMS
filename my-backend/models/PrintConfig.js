@@ -159,6 +159,8 @@ class PrintConfig {
       gate_pass_in: "COOLING STORE IN — TOKEN / GATE PASS",
       gate_pass_out: "WAREHOUSE OUTBOUND GATE PASS",
       path3_receipt: "GATE PASS & COOLING STORAGE RECEIPT",
+      temp_invoice: "TEMPORARY / PROFORMA TOKEN INVOICE",
+      rent_receipt: "STORAGE RENT / ADVANCE PAYMENT RECEIPT",
     };
 
     const safePaper = sanitizePaperSize(paper_size, "A5");

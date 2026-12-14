@@ -28,12 +28,16 @@ const DOC_TYPE_OPTIONS = [
   { value: "gate_pass_in", label: "Cooling Store IN Token" },
   { value: "gate_pass_out", label: "Outbound Gate Pass (Path 1 & 2)" },
   { value: "path3_receipt", label: "Customer Release Receipt (Path 3)" },
+  { value: "temp_invoice", label: "Temporary / Proforma Token Invoice" },
+  { value: "rent_receipt", label: "Storage Rent / Advance Receipt" },
 ];
 
 const DOC_TYPE_LABELS = {
   gate_pass_in: "Cooling Store IN Token",
   gate_pass_out: "Outbound Gate Pass (Path 1 & 2)",
   path3_receipt: "Customer Release Receipt (Path 3)",
+  temp_invoice: "Temporary / Proforma Token Invoice",
+  rent_receipt: "Storage Rent / Advance Receipt",
 };
 
 const getNumberPreview = (s) => {
